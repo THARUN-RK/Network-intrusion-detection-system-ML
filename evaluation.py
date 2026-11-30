@@ -112,6 +112,9 @@ def evaluate_nids_model(
         
     metrics_summary = {
         "accuracy": round(acc, 4),
+        "error_rate": round(1.0 - acc, 4),
+        "generated_at": pd.Timestamp.now(tz="UTC").isoformat(),
+        "confusion_matrix": cm.tolist(),
         "macro_precision": round(macro_prec, 4),
         "weighted_precision": round(weighted_prec, 4),
         "macro_recall": round(macro_rec, 4),
