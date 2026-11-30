@@ -1,0 +1,264 @@
+{
+  "generated_at": "2026-11-30T16:38:14.724027+00:00",
+  "dataset": "CIC-IDS2017",
+  "label_mapping": {
+    "benign": "BENIGN",
+    "dos slowloris": "DoS",
+    "dos slowhttptest": "DoS",
+    "dos hulk": "DoS",
+    "dos goldeneye": "DoS",
+    "dos": "DoS",
+    "ddos": "DDoS",
+    "portscan": "PortScan",
+    "bot": "Bot",
+    "ftp-patator": "FTP-Patator",
+    "ssh-patator": "SSH-Patator",
+    "web attack \u2013 brute force": "Web Attack",
+    "web attack - brute force": "Web Attack",
+    "web attack \u2013 xss": "Web Attack",
+    "web attack - xss": "Web Attack",
+    "web attack \u2013 sql injection": "Web Attack",
+    "web attack - sql injection": "Web Attack",
+    "web attack": "Web Attack",
+    "infiltration": "Infiltration",
+    "infilteration": "Infiltration",
+    "heartbleed": "Heartbleed"
+  },
+  "n_features": 71,
+  "n_train": 12000,
+  "n_test": 3000,
+  "classes": [
+    "BENIGN",
+    "Bot",
+    "DDoS",
+    "DoS",
+    "FTP-Patator",
+    "Heartbleed",
+    "Infiltration",
+    "PortScan",
+    "SSH-Patator",
+    "Web Attack"
+  ],
+  "hyperparameters": {
+    "algorithm": "SVC",
+    "kernel": "rbf",
+    "C": 10,
+    "gamma": 0.01,
+    "class_weight": "balanced",
+    "probability": true,
+    "random_state": 42,
+    "decision_function_shape": "ovr",
+    "scaler": "StandardScaler",
+    "imputer_strategy": "median"
+  },
+  "accuracy": 0.984,
+  "error_rate": 0.016000000000000014,
+  "macro": {
+    "p": 0.9623039184344778,
+    "r": 0.9918555555555555,
+    "f1": 0.97592565827163
+  },
+  "weighted": {
+    "p": 0.9859893109945749,
+    "r": 0.984,
+    "f1": 0.9844887949425866
+  },
+  "per_class": [
+    {
+      "name": "BENIGN",
+      "precision": 0.9979452054794521,
+      "recall": 0.9713333333333334,
+      "f1": 0.9844594594594595,
+      "support": 1500
+    },
+    {
+      "name": "Bot",
+      "precision": 0.8263888888888888,
+      "recall": 0.9916666666666667,
+      "f1": 0.9015151515151515,
+      "support": 120
+    },
+    {
+      "name": "DDoS",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 360
+    },
+    {
+      "name": "DoS",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 360
+    },
+    {
+      "name": "FTP-Patator",
+      "precision": 0.967741935483871,
+      "recall": 1.0,
+      "f1": 0.9836065573770492,
+      "support": 90
+    },
+    {
+      "name": "Heartbleed",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 30
+    },
+    {
+      "name": "Infiltration",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 60
+    },
+    {
+      "name": "PortScan",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 300
+    },
+    {
+      "name": "SSH-Patator",
+      "precision": 0.978021978021978,
+      "recall": 0.9888888888888889,
+      "f1": 0.9834254143646409,
+      "support": 90
+    },
+    {
+      "name": "Web Attack",
+      "precision": 0.8529411764705882,
+      "recall": 0.9666666666666667,
+      "f1": 0.90625,
+      "support": 90
+    }
+  ],
+  "confusion_matrix": [
+    [
+      1457,
+      25,
+      0,
+      0,
+      3,
+      0,
+      0,
+      0,
+      1,
+      14
+    ],
+    [
+      1,
+      119,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      360,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      360,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      90,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      30,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      60,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      300,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      89,
+      1
+    ],
+    [
+      2,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      87
+    ]
+  ],
+  "latency_ms": {
+    "mean": 0.8918,
+    "p95": 1.8007
+  }
+}

@@ -1775,6 +1775,12 @@
         <!-- MODULE 4: MODEL EVALUATION & RESEARCH METRICS -->
         <!-- =============================================================== -->
         <section id="tab-model-evaluation" class="tab-pane">
+            <!-- Provenance / Error Banner -->
+            <div id="eval-provenance-banner" class="card" style="margin-bottom:16px; padding:12px 18px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+                <div id="eval-provenance-note" class="mono" style="font-size:0.84rem; color:#94a3b8;">Loading held-out test metrics from /api/metrics...</div>
+                <span id="eval-status-badge" class="badge badge-MEDIUM">LOADING</span>
+            </div>
+
             <!-- Architectural Specs -->
             <div class="metrics-grid">
                 <div class="metric-card">
@@ -1782,69 +1788,69 @@
                         <span>Overall Accuracy</span>
                         <span class="tooltip-trigger" data-tooltip="Percentage of held-out test flows classified correctly.">i</span>
                     </div>
-                    <div class="metric-value" id="eval-accuracy" style="color:#38bdf8;">98.4%</div>
-                    <div class="metric-sub">Stratified test evaluation</div>
+                    <div class="metric-value" id="eval-accuracy" style="color:#38bdf8;">--</div>
+                    <div class="metric-sub" id="eval-accuracy-sub">Held-out test evaluation</div>
                 </div>
                 <div class="metric-card">
                     <div class="metric-title">
                         <span>Error Percentage</span>
-                        <span class="tooltip-trigger" data-tooltip="Overall misclassification rate (100% - Accuracy) on held-out test flows.">i</span>
+                        <span class="tooltip-trigger" data-tooltip="Overall misclassification rate (1 - Accuracy) on held-out test flows.">i</span>
                     </div>
-                    <div class="metric-value" id="eval-error-pct" style="color:#f87171;">1.60%</div>
+                    <div class="metric-value" id="eval-error-pct" style="color:#f87171;">--</div>
                     <div class="metric-sub">Misclassification error rate</div>
                 </div>
                 <div class="metric-card">
                     <div class="metric-title">Macro F1-Score</div>
-                    <div class="metric-value" id="eval-macro-f1" style="color:#34d399;">97.6%</div>
-                    <div class="metric-sub">Balanced across rare classes</div>
+                    <div class="metric-value" id="eval-macro-f1" style="color:#34d399;">--</div>
+                    <div class="metric-sub">Unweighted mean across classes</div>
                 </div>
                 <div class="metric-card">
                     <div class="metric-title">Macro Precision</div>
-                    <div class="metric-value" id="eval-macro-prec" style="color:#a78bfa;">96.2%</div>
-                    <div class="metric-sub">Low false positive rate</div>
+                    <div class="metric-value" id="eval-macro-prec" style="color:#a78bfa;">--</div>
+                    <div class="metric-sub">Mean precision across classes</div>
                 </div>
                 <div class="metric-card">
                     <div class="metric-title">Per-Flow Inference</div>
-                    <div class="metric-value" id="eval-latency" style="color:#f59e0b;">0.29 ms</div>
-                    <div class="metric-sub">Real-time SVM prediction</div>
+                    <div class="metric-value" id="eval-latency" style="color:#f59e0b;">--</div>
+                    <div class="metric-sub" id="eval-latency-sub">Single-row predict latency</div>
                 </div>
             </div>
 
-            <!-- Model Specifications Card -->
+            <!-- Model Specifications Card (hydrated from /api/metrics) -->
             <div class="card">
                 <div class="card-header">
                     <div class="card-title-group">
                         <div class="card-title">🧠 Model Architecture &amp; Hyperparameters</div>
-                        <div class="card-explanation">Trained on Canadian Institute for Cybersecurity CIC-IDS2017 benchmark dataset.</div>
+                        <div class="card-explanation" id="eval-arch-subtitle">Read directly from trained scikit-learn Pipeline parameters.</div>
                     </div>
                 </div>
 
                 <div class="steps-container">
                     <div class="step-item">
                         <div class="step-name">Algorithm</div>
-                        <div class="step-caption">Support Vector Classifier (SVC) with Radial Basis Function (RBF) kernel.</div>
+                        <div class="step-caption" id="eval-arch-algo">--</div>
                     </div>
                     <div class="step-item">
                         <div class="step-name">Hyperparameters</div>
-                        <div class="step-caption">C = 10.0, gamma = 'scale', probability = True, random_state = 42.</div>
+                        <div class="step-caption" id="eval-arch-params">--</div>
                     </div>
                     <div class="step-item">
                         <div class="step-name">Feature Pipeline</div>
-                        <div class="step-caption">71 statistical features normalized via StandardScaler in scikit-learn Pipeline.</div>
+                        <div class="step-caption" id="eval-arch-features">--</div>
                     </div>
                     <div class="step-item">
                         <div class="step-name">Multiclass Strategy</div>
-                        <div class="step-caption">One-vs-One (OvO) decision boundaries supporting all 10 CIC-IDS2017 classes.</div>
+                        <div class="step-caption" id="eval-arch-classes">--</div>
                     </div>
                 </div>
             </div>
 
-            <!-- Authentic Classification Report Table -->
+            <!-- Authentic Classification Report Table (hydrated from /api/metrics) -->
             <div class="card">
                 <div class="card-header">
                     <div class="card-title-group">
-                        <div class="card-title">📊 Per-Class Precision, Recall &amp; F1-Score</div>
-                        <div class="card-explanation">Detailed test metrics across normal traffic and 9 cyberattack categories.</div>
+                        <div class="card-title">📊 Per-Class Precision, Recall, F1-Score &amp; Support</div>
+                        <div class="card-explanation">Computed with sklearn classification_report on held-out test flows.</div>
                     </div>
                 </div>
 
@@ -1857,92 +1863,29 @@
                                 <th>Precision</th>
                                 <th>Recall</th>
                                 <th>F1-Score</th>
+                                <th>Support</th>
                                 <th>Severity</th>
                             </tr>
                         </thead>
-                        <tbody>
+                        <tbody id="eval-per-class-tbody">
                             <tr>
-                                <td><strong>BENIGN</strong></td>
-                                <td>Normal Traffic</td>
-                                <td class="mono">0.98</td>
-                                <td class="mono">0.99</td>
-                                <td class="mono" style="color:#34d399;">0.98</td>
-                                <td><span class="badge badge-SAFE">SAFE</span></td>
-                            </tr>
-                            <tr>
-                                <td><strong>DDoS</strong></td>
-                                <td>Volumetric Flood</td>
-                                <td class="mono">0.99</td>
-                                <td class="mono">0.99</td>
-                                <td class="mono" style="color:#34d399;">0.99</td>
-                                <td><span class="badge badge-CRITICAL">CRITICAL</span></td>
-                            </tr>
-                            <tr>
-                                <td><strong>PortScan</strong></td>
-                                <td>Reconnaissance</td>
-                                <td class="mono">0.96</td>
-                                <td class="mono">0.95</td>
-                                <td class="mono" style="color:#34d399;">0.95</td>
-                                <td><span class="badge badge-MEDIUM">MEDIUM</span></td>
-                            </tr>
-                            <tr>
-                                <td><strong>Bot</strong></td>
-                                <td>Command &amp; Control</td>
-                                <td class="mono">0.92</td>
-                                <td class="mono">0.90</td>
-                                <td class="mono" style="color:#34d399;">0.91</td>
-                                <td><span class="badge badge-HIGH">HIGH</span></td>
-                            </tr>
-                            <tr>
-                                <td><strong>DoS</strong></td>
-                                <td>Resource Exhaustion</td>
-                                <td class="mono">0.97</td>
-                                <td class="mono">0.96</td>
-                                <td class="mono" style="color:#34d399;">0.96</td>
-                                <td><span class="badge badge-HIGH">HIGH</span></td>
-                            </tr>
-                            <tr>
-                                <td><strong>FTP-Patator</strong></td>
-                                <td>Brute Force Credential</td>
-                                <td class="mono">0.95</td>
-                                <td class="mono">0.94</td>
-                                <td class="mono" style="color:#34d399;">0.94</td>
-                                <td><span class="badge badge-MEDIUM">MEDIUM</span></td>
-                            </tr>
-                            <tr>
-                                <td><strong>SSH-Patator</strong></td>
-                                <td>SSH Password Cracking</td>
-                                <td class="mono">0.96</td>
-                                <td class="mono">0.95</td>
-                                <td class="mono" style="color:#34d399;">0.95</td>
-                                <td><span class="badge badge-HIGH">HIGH</span></td>
-                            </tr>
-                            <tr>
-                                <td><strong>Web Attack</strong></td>
-                                <td>SQLi / XSS Injection</td>
-                                <td class="mono">0.90</td>
-                                <td class="mono">0.88</td>
-                                <td class="mono" style="color:#34d399;">0.89</td>
-                                <td><span class="badge badge-HIGH">HIGH</span></td>
-                            </tr>
-                            <tr>
-                                <td><strong>Infiltration</strong></td>
-                                <td>Privilege Escalation</td>
-                                <td class="mono">0.89</td>
-                                <td class="mono">0.87</td>
-                                <td class="mono" style="color:#34d399;">0.88</td>
-                                <td><span class="badge badge-CRITICAL">CRITICAL</span></td>
-                            </tr>
-                            <tr>
-                                <td><strong>Heartbleed</strong></td>
-                                <td>TLS Buffer Over-read</td>
-                                <td class="mono">1.00</td>
-                                <td class="mono">1.00</td>
-                                <td class="mono" style="color:#34d399;">1.00</td>
-                                <td><span class="badge badge-CRITICAL">CRITICAL</span></td>
+                                <td colspan="7" style="text-align:center; color:#94a3b8;">Loading per-class metrics...</td>
                             </tr>
                         </tbody>
                     </table>
+                </div>
+            </div>
+
+            <!-- Confusion Matrix Heatmap (hydrated from /api/metrics) -->
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title-group">
+                        <div class="card-title">🧩 Confusion Matrix Heatmap (Actual vs. Predicted)</div>
+                        <div class="card-explanation">Rows represent true held-out test labels; columns represent model predictions.</div>
+                    </div>
+                </div>
+                <div id="eval-confusion-matrix" class="table-responsive" style="overflow-x:auto;">
+                    <div style="padding:16px; text-align:center; color:#94a3b8;">Loading confusion matrix...</div>
                 </div>
             </div>
         </section>
@@ -3539,35 +3482,136 @@
             }
         }
 
+        function renderMetricsUnavailable(reason) {
+            const noteEl = document.getElementById('eval-provenance-note');
+            const badgeEl = document.getElementById('eval-status-badge');
+            if (noteEl) noteEl.innerText = reason ? `Metrics unavailable (${reason})` : 'Metrics unavailable';
+            if (badgeEl) {
+                badgeEl.innerText = 'UNAVAILABLE';
+                badgeEl.className = 'badge badge-CRITICAL';
+            }
+
+            ['eval-accuracy', 'eval-error-pct', 'eval-macro-f1', 'eval-macro-prec', 'eval-latency',
+             'eval-arch-algo', 'eval-arch-params', 'eval-arch-features', 'eval-arch-classes'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.innerText = 'Metrics unavailable';
+            });
+
+            const tbody = document.getElementById('eval-per-class-tbody');
+            if (tbody) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#f87171;">Metrics unavailable</td></tr>';
+            }
+            const cmEl = document.getElementById('eval-confusion-matrix');
+            if (cmEl) {
+                cmEl.innerHTML = '<div style="padding:16px; text-align:center; color:#f87171;">Metrics unavailable</div>';
+            }
+        }
+
+        function renderConfusionMatrixHeatmap(classes, matrix) {
+            const container = document.getElementById('eval-confusion-matrix');
+            if (!container || !Array.isArray(classes) || !Array.isArray(matrix) || matrix.length === 0) {
+                if (container) container.innerHTML = '<div style="padding:16px; text-align:center; color:#94a3b8;">Metrics unavailable</div>';
+                return;
+            }
+
+            let maxVal = 1;
+            matrix.forEach(row => row.forEach(val => {
+                if (val > maxVal) maxVal = val;
+            }));
+
+            let html = '<table style="border-collapse:collapse; width:100%; font-size:0.78rem;"><thead><tr>';
+            html += '<th style="text-align:left; padding:6px 8px;">Actual \\ Pred</th>';
+            classes.forEach(cls => {
+                html += `<th class="mono" style="text-align:center; padding:6px 8px;">${escapeHtml(cls)}</th>`;
+            });
+            html += '</tr></thead><tbody>';
+
+            matrix.forEach((row, rIdx) => {
+                const rowSum = row.reduce((a, b) => a + b, 0) || 1;
+                html += `<tr><td class="mono" style="font-weight:700; padding:6px 8px; white-space:nowrap;">${escapeHtml(classes[rIdx])}</td>`;
+                row.forEach((val, cIdx) => {
+                    const intensity = Math.min(0.85, Math.max(0.08, (val / rowSum) * 0.85));
+                    const isDiag = rIdx === cIdx;
+                    let bg = 'transparent';
+                    let fg = '#94a3b8';
+                    if (val > 0) {
+                        bg = isDiag ? `rgba(16, 185, 129, ${intensity.toFixed(2)})` : `rgba(244, 63, 94, ${intensity.toFixed(2)})`;
+                        fg = '#f8fafc';
+                    }
+                    html += `<td class="mono" style="text-align:center; padding:6px 8px; background:${bg}; color:${fg}; border:1px solid rgba(148,163,184,0.12);">${val}</td>`;
+                });
+                html += '</tr>';
+            });
+
+            html += '</tbody></table>';
+            container.innerHTML = html;
+        }
+
         async function loadModelEvaluationMetrics() {
             try {
-                const res = await fetch('/api/model-metrics');
-                if (!res.ok) return;
+                const res = await fetch('/api/metrics');
+                if (!res.ok) {
+                    renderMetricsUnavailable(`HTTP ${res.status}`);
+                    return;
+                }
                 const d = await res.json();
-                if (!d.available) return;
 
-                if (typeof d.accuracy === 'number') {
-                    const accElem = document.getElementById('eval-accuracy');
-                    if (accElem) accElem.innerText = `${(d.accuracy * 100).toFixed(2)}%`;
+                const noteEl = document.getElementById('eval-provenance-note');
+                const badgeEl = document.getElementById('eval-status-badge');
+                if (noteEl) {
+                    noteEl.innerText = `Computed on ${d.n_test} held-out flows, generated at ${d.generated_at}`;
                 }
-                if (typeof d.error_percentage === 'number') {
-                    const errElem = document.getElementById('eval-error-pct');
-                    if (errElem) errElem.innerText = `${d.error_percentage.toFixed(2)}%`;
+                if (badgeEl) {
+                    badgeEl.innerText = 'VERIFIED';
+                    badgeEl.className = 'badge badge-SAFE';
                 }
-                if (typeof d.macro_f1_score === 'number') {
-                    const f1Elem = document.getElementById('eval-macro-f1');
-                    if (f1Elem) f1Elem.innerText = `${(d.macro_f1_score * 100).toFixed(2)}%`;
+
+                document.getElementById('eval-accuracy').innerText = `${(d.accuracy * 100).toFixed(2)}%`;
+                document.getElementById('eval-accuracy-sub').innerText = `${d.n_test} held-out test flows`;
+                document.getElementById('eval-error-pct').innerText = `${(d.error_rate * 100).toFixed(2)}%`;
+                document.getElementById('eval-macro-f1').innerText = `${(d.macro.f1 * 100).toFixed(2)}%`;
+                document.getElementById('eval-macro-prec').innerText = `${(d.macro.p * 100).toFixed(2)}%`;
+                document.getElementById('eval-latency').innerText = `${d.latency_ms.mean.toFixed(3)} ms`;
+                document.getElementById('eval-latency-sub').innerText = `p95: ${d.latency_ms.p95.toFixed(3)} ms (1-row predict)`;
+
+                const hp = d.hyperparameters || {};
+                document.getElementById('eval-arch-subtitle').innerText =
+                    `Dataset: ${d.dataset} (${d.n_train} training rows, ${d.n_test} held-out test rows).`;
+                document.getElementById('eval-arch-algo').innerText =
+                    `${hp.algorithm || 'SVC'} with ${String(hp.kernel || 'rbf').toUpperCase()} kernel (decision_function_shape='${hp.decision_function_shape || 'ovr'}').`;
+                document.getElementById('eval-arch-params').innerText =
+                    `C=${hp.C}, gamma=${hp.gamma}, class_weight=${hp.class_weight}, probability=${hp.probability}, random_state=${hp.random_state}.`;
+                document.getElementById('eval-arch-features').innerText =
+                    `${d.n_features} statistical features (${hp.imputer_strategy || 'median'} imputation + ${hp.scaler || 'StandardScaler'}).`;
+                document.getElementById('eval-arch-classes').innerText =
+                    `${(d.classes || []).length} canonical classes evaluated on held-out split.`;
+
+                const classMeta = d.class_metadata || {};
+                const tbody = document.getElementById('eval-per-class-tbody');
+                if (tbody && Array.isArray(d.per_class)) {
+                    tbody.innerHTML = d.per_class.map(row => {
+                        const meta = classMeta[row.name] || { category_type: 'Network Traffic', severity: 'MEDIUM' };
+                        const lowSupportBadge = row.support < 30
+                            ? '<span class="badge badge-MEDIUM" style="margin-left:8px;">low sample size</span>'
+                            : '';
+                        return `
+                            <tr>
+                                <td><strong>${escapeHtml(row.name)}</strong>${lowSupportBadge}</td>
+                                <td>${escapeHtml(meta.category_type)}</td>
+                                <td class="mono">${row.precision.toFixed(4)}</td>
+                                <td class="mono">${row.recall.toFixed(4)}</td>
+                                <td class="mono" style="color:#34d399;">${row.f1.toFixed(4)}</td>
+                                <td class="mono">${row.support}</td>
+                                <td><span class="badge badge-${escapeHtml(meta.severity)}">${escapeHtml(meta.severity)}</span></td>
+                            </tr>
+                        `;
+                    }).join('');
                 }
-                if (typeof d.macro_precision === 'number') {
-                    const precElem = document.getElementById('eval-macro-prec');
-                    if (precElem) precElem.innerText = `${(d.macro_precision * 100).toFixed(2)}%`;
-                }
-                if (typeof d.prediction_latency_ms === 'number') {
-                    const latElem = document.getElementById('eval-latency');
-                    if (latElem) latElem.innerText = `${d.prediction_latency_ms.toFixed(2)} ms`;
-                }
+
+                renderConfusionMatrixHeatmap(d.classes, d.confusion_matrix);
             } catch (e) {
-                console.warn("Model metrics fetch skipped:", e);
+                console.warn("Failed to load /api/metrics:", e);
+                renderMetricsUnavailable('Fetch error');
             }
         }
 

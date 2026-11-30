@@ -19,6 +19,44 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api", tags=["Live Real-Time SOC"])
 
+# Static cybersecurity taxonomy metadata per class (zero performance numbers)
+CLASS_STATIC_METADATA: Dict[str, Dict[str, str]] = {
+    "BENIGN": {"category_type": "Normal Traffic", "severity": "SAFE"},
+    "DDoS": {"category_type": "Volumetric Flood", "severity": "CRITICAL"},
+    "DoS": {"category_type": "Resource Exhaustion", "severity": "HIGH"},
+    "PortScan": {"category_type": "Reconnaissance", "severity": "MEDIUM"},
+    "Bot": {"category_type": "Command & Control", "severity": "HIGH"},
+    "FTP-Patator": {"category_type": "Brute Force Credential", "severity": "MEDIUM"},
+    "SSH-Patator": {"category_type": "SSH Password Cracking", "severity": "HIGH"},
+    "Web Attack": {"category_type": "SQLi / XSS Injection", "severity": "HIGH"},
+    "Infiltration": {"category_type": "Privilege Escalation", "severity": "CRITICAL"},
+    "Heartbleed": {"category_type": "TLS Buffer Over-read", "severity": "CRITICAL"},
+}
+
+
+@router.get("/metrics")
+def get_real_metrics():
+    """
+    Reads real held-out test evaluation metrics directly from metrics.json.
+    Returns 404 if metrics.json is missing; never fabricates default values.
+    """
+    root_dir = Path(__file__).resolve().parent.parent.parent.parent
+    metrics_file = root_dir / "metrics.json"
+    if not metrics_file.exists():
+        raise HTTPException(
+            status_code=404,
+            detail="metrics.json not found. Run train_and_evaluate.py to generate real evaluation metrics.",
+        )
+    try:
+        with open(metrics_file, "r", encoding="utf-8") as f:
+            payload = json.load(f)
+    except Exception as exc:
+        logger.error(f"Failed to read metrics.json: {exc}")
+        raise HTTPException(status_code=500, detail=f"Failed to parse metrics.json: {exc}")
+
+    payload["class_metadata"] = CLASS_STATIC_METADATA
+    return payload
+
 
 @router.get("/stats")
 def get_live_soc_stats(window_minutes: int = Query(5, ge=1, le=60)):
