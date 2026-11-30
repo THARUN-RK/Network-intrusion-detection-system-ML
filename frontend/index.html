@@ -3572,7 +3572,7 @@
                 document.getElementById('eval-macro-f1').innerText = `${(d.macro.f1 * 100).toFixed(2)}%`;
                 document.getElementById('eval-macro-prec').innerText = `${(d.macro.p * 100).toFixed(2)}%`;
                 document.getElementById('eval-latency').innerText = `${d.latency_ms.mean.toFixed(3)} ms`;
-                document.getElementById('eval-latency-sub').innerText = `p95: ${d.latency_ms.p95.toFixed(3)} ms (1-row predict)`;
+                document.getElementById('eval-latency-sub').innerText = 'Average batch inference time per flow';
 
                 const hp = d.hyperparameters || {};
                 document.getElementById('eval-arch-subtitle').innerText =
