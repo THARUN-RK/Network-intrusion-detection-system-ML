@@ -3559,11 +3559,14 @@
                 const noteEl = document.getElementById('eval-provenance-note');
                 const badgeEl = document.getElementById('eval-status-badge');
                 if (noteEl) {
-                    noteEl.innerText = `Computed on ${d.n_test} held-out flows, generated at ${d.generated_at}`;
+                    noteEl.innerText = d.generated_at
+                        ? `Computed on ${d.n_test} held-out flows, generated at ${d.generated_at}`
+                        : `Existing evaluation report: ${d.n_test} test flows. Report timestamp is unavailable; confusion matrix has not been regenerated.`;
                 }
                 if (badgeEl) {
-                    badgeEl.innerText = 'VERIFIED';
-                    badgeEl.className = 'badge badge-SAFE';
+                    const isComplete = Boolean(d.generated_at && d.confusion_matrix_available);
+                    badgeEl.innerText = isComplete ? 'VERIFIED' : 'PARTIAL';
+                    badgeEl.className = isComplete ? 'badge badge-SAFE' : 'badge badge-MEDIUM';
                 }
 
                 document.getElementById('eval-accuracy').innerText = `${(d.accuracy * 100).toFixed(2)}%`;
