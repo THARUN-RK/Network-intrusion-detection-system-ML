@@ -36,26 +36,57 @@ CLASS_STATIC_METADATA: Dict[str, Dict[str, str]] = {
 
 @router.get("/metrics")
 def get_real_metrics():
-    """
-    Reads real held-out test evaluation metrics directly from metrics.json.
-    Returns 404 if metrics.json is missing; never fabricates default values.
-    """
+    """Serve the held-out SVM evaluation report; never use manually entered dashboard values."""
     root_dir = Path(__file__).resolve().parent.parent.parent.parent
-    metrics_file = root_dir / "metrics.json"
-    if not metrics_file.exists():
-        raise HTTPException(
-            status_code=404,
-            detail="metrics.json not found. Run train_and_evaluate.py to generate real evaluation metrics.",
-        )
-    try:
-        with open(metrics_file, "r", encoding="utf-8") as f:
-            payload = json.load(f)
-    except Exception as exc:
-        logger.error(f"Failed to read metrics.json: {exc}")
-        raise HTTPException(status_code=500, detail=f"Failed to parse metrics.json: {exc}")
+    report_file = root_dir / "reports" / "evaluation_report.json"
+    if not report_file.exists():
+        raise HTTPException(status_code=404, detail="Evaluation report missing. Run evaluation.py.")
 
-    payload["class_metadata"] = CLASS_STATIC_METADATA
-    return payload
+    try:
+        with open(report_file, "r", encoding="utf-8") as f:
+            report = json.load(f)
+    except (OSError, json.JSONDecodeError) as exc:
+        logger.exception("Unable to read model evaluation report")
+        raise HTTPException(status_code=500, detail="Unable to read evaluation report.") from exc
+
+    required = ("accuracy", "error_rate", "macro_precision", "macro_f1_score",
+                "prediction_latency_ms_per_record", "total_test_samples",
+                "classes", "per_class_metrics", "confusion_matrix", "generated_at")
+    missing = [key for key in required if key not in report]
+    if missing:
+        raise HTTPException(status_code=409, detail="Outdated evaluation report. Rerun evaluation.py. Missing: " + ", ".join(missing))
+
+    predictor = predict.get_predictor()
+    metadata = predictor.metadata or {}
+    best_params = metadata.get("best_params", {})
+    per_class = [
+        {"name": name, "precision": values.get("precision", 0.0),
+         "recall": values.get("recall", 0.0), "f1": values.get("f1_score", 0.0),
+         "support": values.get("support", 0)}
+        for name, values in report["per_class_metrics"].items()
+    ]
+    return {
+        "available": True, "generated_at": report["generated_at"],
+        "dataset": "CIC-IDS2017", "n_train": metadata.get("training_samples_count"),
+        "n_test": report["total_test_samples"],
+        "n_features": metadata.get("feature_count", len(predictor.expected_features)),
+        "accuracy": report["accuracy"], "error_rate": report["error_rate"],
+        "macro": {"p": report["macro_precision"], "recall": report.get("macro_recall"),
+                  "f1": report["macro_f1_score"]},
+        "latency_ms": {"mean": report["prediction_latency_ms_per_record"]},
+        "hyperparameters": {
+            "algorithm": "SVC", "kernel": metadata.get("kernel", "rbf"),
+            "C": best_params.get("classifier__C"),
+            "gamma": best_params.get("classifier__gamma"),
+            "class_weight": "balanced", "probability": True,
+            "random_state": metadata.get("random_state"),
+            "imputer_strategy": "median", "scaler": "StandardScaler",
+            "decision_function_shape": "ovr",
+        },
+        "classes": report["classes"], "per_class": per_class,
+        "confusion_matrix": report["confusion_matrix"],
+        "class_metadata": CLASS_STATIC_METADATA,
+    }
 
 
 @router.get("/stats")
