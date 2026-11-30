@@ -49,12 +49,12 @@ def get_real_metrics():
         logger.exception("Unable to read model evaluation report")
         raise HTTPException(status_code=500, detail="Unable to read evaluation report.") from exc
 
-    required = ("accuracy", "error_rate", "macro_precision", "macro_f1_score",
+    required = ("accuracy", "macro_precision", "macro_f1_score",
                 "prediction_latency_ms_per_record", "total_test_samples",
-                "classes", "per_class_metrics", "confusion_matrix", "generated_at")
+                "classes", "per_class_metrics")
     missing = [key for key in required if key not in report]
     if missing:
-        raise HTTPException(status_code=409, detail="Outdated evaluation report. Rerun evaluation.py. Missing: " + ", ".join(missing))
+        raise HTTPException(status_code=409, detail="Evaluation report is missing core metrics: " + ", ".join(missing))
 
     predictor = predict.get_predictor()
     metadata = predictor.metadata or {}
@@ -66,11 +66,12 @@ def get_real_metrics():
         for name, values in report["per_class_metrics"].items()
     ]
     return {
-        "available": True, "generated_at": report["generated_at"],
+        "available": True, "generated_at": report.get("generated_at"),
+        "confusion_matrix_available": isinstance(report.get("confusion_matrix"), list),
         "dataset": "CIC-IDS2017", "n_train": metadata.get("training_samples_count"),
         "n_test": report["total_test_samples"],
         "n_features": metadata.get("feature_count", len(predictor.expected_features)),
-        "accuracy": report["accuracy"], "error_rate": report["error_rate"],
+        "accuracy": report["accuracy"], "error_rate": report.get("error_rate", round(1.0 - float(report["accuracy"]), 4)),
         "macro": {"p": report["macro_precision"], "recall": report.get("macro_recall"),
                   "f1": report["macro_f1_score"]},
         "latency_ms": {"mean": report["prediction_latency_ms_per_record"]},
@@ -84,7 +85,7 @@ def get_real_metrics():
             "decision_function_shape": "ovr",
         },
         "classes": report["classes"], "per_class": per_class,
-        "confusion_matrix": report["confusion_matrix"],
+        "confusion_matrix": report.get("confusion_matrix"),
         "class_metadata": CLASS_STATIC_METADATA,
     }
 
