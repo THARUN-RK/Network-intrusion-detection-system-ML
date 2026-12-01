@@ -3564,7 +3564,8 @@
                         : `Existing evaluation report: ${d.n_test} test flows. Report timestamp is unavailable; confusion matrix has not been regenerated.`;
                 }
                 if (badgeEl) {
-                    const isComplete = Boolean(d.generated_at && d.confusion_matrix_available);
+                    const hasMatrix = Array.isArray(d.confusion_matrix) && d.confusion_matrix.length > 0;
+                    const isComplete = Boolean(d.generated_at && hasMatrix);
                     badgeEl.innerText = isComplete ? 'VERIFIED' : 'PARTIAL';
                     badgeEl.className = isComplete ? 'badge badge-SAFE' : 'badge badge-MEDIUM';
                 }
@@ -3575,7 +3576,10 @@
                 document.getElementById('eval-macro-f1').innerText = `${(d.macro.f1 * 100).toFixed(2)}%`;
                 document.getElementById('eval-macro-prec').innerText = `${(d.macro.p * 100).toFixed(2)}%`;
                 document.getElementById('eval-latency').innerText = `${d.latency_ms.mean.toFixed(3)} ms`;
-                document.getElementById('eval-latency-sub').innerText = 'Average batch inference time per flow';
+                document.getElementById('eval-latency-sub').innerText =
+                    typeof d.latency_ms.p95 === 'number'
+                        ? `p95: ${d.latency_ms.p95.toFixed(3)} ms (1-row predict)`
+                        : 'Average inference time per flow';
 
                 const hp = d.hyperparameters || {};
                 document.getElementById('eval-arch-subtitle').innerText =
