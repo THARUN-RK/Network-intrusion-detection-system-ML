@@ -58,6 +58,74 @@ def get_real_metrics():
     return payload
 
 
+@router.get("/error-analysis")
+def get_error_analysis(
+    category: Optional[str] = Query(None, description="Filter by class (e.g. BENIGN, Bot, SSH-Patator, Web Attack)"),
+    match_mode: str = Query("either", pattern="^(either|actual|predicted)$"),
+):
+    """
+    Returns verified misclassified flow analysis (48 held-out test errors),
+    feature-level divergence statistics, diagnostic explanations, and data integrity audit.
+    """
+    root_dir = Path(__file__).resolve().parent.parent.parent.parent
+    report_file = root_dir / "error_analysis_report.json"
+    if not report_file.exists():
+        raise HTTPException(
+            status_code=404,
+            detail="error_analysis_report.json not found. Run error_analysis.py to generate verified error analysis.",
+        )
+    try:
+        with open(report_file, "r", encoding="utf-8") as f:
+            report = json.load(f)
+    except Exception as exc:
+        logger.error(f"Failed to read error_analysis_report.json: {exc}")
+        raise HTTPException(status_code=500, detail=f"Failed to parse error_analysis_report.json: {exc}")
+
+    records = report.get("records", [])
+    if len(records) != 48 or report.get("misclassified_records_count") != 48:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Error analysis verification failed: expected 48 misclassified records, found {len(records)}.",
+        )
+
+    if category and category.upper() != "ALL":
+        cat_norm = category.strip()
+        if match_mode == "actual":
+            filtered = [r for r in records if r.get("actual_label") == cat_norm]
+        elif match_mode == "predicted":
+            filtered = [r for r in records if r.get("predicted_label") == cat_norm]
+        else:
+            filtered = [
+                r for r in records
+                if r.get("actual_label") == cat_norm or r.get("predicted_label") == cat_norm
+            ]
+        report = dict(report)
+        report["filtered_records_count"] = len(filtered)
+        report["records"] = filtered
+    else:
+        report = dict(report)
+        report["filtered_records_count"] = len(records)
+
+    return report
+
+
+@router.get("/error-analysis/download")
+def download_misclassified_flows_csv():
+    """Downloads misclassified_flows.csv containing all 48 misclassified records and 71 features."""
+    root_dir = Path(__file__).resolve().parent.parent.parent.parent
+    csv_file = root_dir / "misclassified_flows.csv"
+    if not csv_file.exists():
+        raise HTTPException(
+            status_code=404,
+            detail="misclassified_flows.csv not found. Run error_analysis.py first.",
+        )
+    return FileResponse(
+        path=csv_file,
+        media_type="text/csv",
+        filename="misclassified_flows.csv",
+    )
+
+
 @router.get("/stats")
 def get_live_soc_stats(window_minutes: int = Query(5, ge=1, le=60)):
     """

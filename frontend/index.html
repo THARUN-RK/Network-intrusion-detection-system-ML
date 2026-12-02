@@ -1888,6 +1888,110 @@
                     <div style="padding:16px; text-align:center; color:#94a3b8;">Loading confusion matrix...</div>
                 </div>
             </div>
+
+            <!-- Misclassified Data Investigation & Feature-Level Error Analysis -->
+            <div class="card" id="error-analysis-section">
+                <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                    <div class="card-title-group">
+                        <div class="card-title">🔬 Misclassified Data Investigation &amp; Feature-Level Error Analysis</div>
+                        <div class="card-explanation" id="ea-subtitle">Row-by-row inspection of every incorrect prediction on the held-out test split.</div>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                        <span id="ea-verified-badge" class="badge badge-MEDIUM">VERIFYING...</span>
+                        <a href="/api/error-analysis/download" download="misclassified_flows.csv" class="btn btn-primary" style="padding:8px 14px; font-size:0.82rem; text-decoration:none;">
+                            ⬇️ Download misclassified_flows.csv
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Data Integrity Audit (Missing Rows / Values Separate from Classification Errors) -->
+                <div id="ea-integrity-box" style="margin-bottom:18px; padding:12px 16px; border-radius:8px; background:rgba(15,23,42,0.55); border:1px solid rgba(148,163,184,0.16); font-size:0.84rem; color:#cbd5e1;">
+                    Loading data integrity audit...
+                </div>
+
+                <!-- Actual vs Predicted Pairs + Diagnostic Reasons -->
+                <div class="charts-grid" style="margin-bottom:18px;">
+                    <div class="card" style="margin-bottom:0; background:rgba(15,23,42,0.4);">
+                        <div class="card-title" style="font-size:0.95rem; margin-bottom:10px;">📌 Actual vs. Predicted Error Pairs</div>
+                        <div id="ea-pairs-list" class="mono" style="font-size:0.84rem; line-height:1.7;">Loading...</div>
+                    </div>
+                    <div class="card" style="margin-bottom:0; background:rgba(15,23,42,0.4);">
+                        <div class="card-title" style="font-size:0.95rem; margin-bottom:10px;">📝 Detailed Diagnostic Error Report</div>
+                        <div id="ea-reasons-list" style="font-size:0.84rem; line-height:1.55; color:#cbd5e1;">Loading...</div>
+                    </div>
+                </div>
+
+                <!-- Top Differing Features Table -->
+                <div style="margin-bottom:20px;">
+                    <div class="card-title" style="font-size:0.95rem; margin-bottom:8px;">📈 Top Differing Statistical Features (Correct vs. Incorrect Flows)</div>
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Feature Name</th>
+                                    <th>Correct Mean</th>
+                                    <th>Incorrect Mean</th>
+                                    <th>Mean Diff</th>
+                                    <th>Std. Difference (Cohen's d)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="ea-features-tbody">
+                                <tr><td colspan="5" style="text-align:center; color:#94a3b8;">Loading feature divergence...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Filters for BENIGN, Bot, SSH-Patator, Web Attack -->
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;" id="ea-filter-buttons">
+                        <button type="button" class="btn btn-primary ea-filter-btn" data-cat="ALL" onclick="setErrorCategoryFilter('ALL')" style="padding:6px 12px; font-size:0.8rem;">All Errors</button>
+                        <button type="button" class="btn btn-outline ea-filter-btn" data-cat="BENIGN" onclick="setErrorCategoryFilter('BENIGN')" style="padding:6px 12px; font-size:0.8rem;">BENIGN</button>
+                        <button type="button" class="btn btn-outline ea-filter-btn" data-cat="Bot" onclick="setErrorCategoryFilter('Bot')" style="padding:6px 12px; font-size:0.8rem;">Bot</button>
+                        <button type="button" class="btn btn-outline ea-filter-btn" data-cat="SSH-Patator" onclick="setErrorCategoryFilter('SSH-Patator')" style="padding:6px 12px; font-size:0.8rem;">SSH-Patator</button>
+                        <button type="button" class="btn btn-outline ea-filter-btn" data-cat="Web Attack" onclick="setErrorCategoryFilter('Web Attack')" style="padding:6px 12px; font-size:0.8rem;">Web Attack</button>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:8px; font-size:0.82rem; color:#94a3b8;">
+                        <label for="ea-match-mode">Match:</label>
+                        <select id="ea-match-mode" onchange="renderFilteredErrorRecords()" style="background:#0f172a; color:#e2e8f0; border:1px solid #334155; border-radius:6px; padding:5px 8px; font-size:0.82rem;">
+                            <option value="either">Actual or Predicted</option>
+                            <option value="actual">Actual Label Only</option>
+                            <option value="predicted">Predicted Label Only</option>
+                        </select>
+                        <span id="ea-filter-count" class="mono" style="color:#38bdf8;"></span>
+                    </div>
+                </div>
+
+                <!-- Misclassified Records Table -->
+                <div class="table-responsive" style="max-height:420px; overflow-y:auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Row Index</th>
+                                <th>Dest Port</th>
+                                <th>Actual Label</th>
+                                <th>Predicted Label</th>
+                                <th>Pred Conf</th>
+                                <th>Actual Conf</th>
+                                <th>Flow ID / IPs / Protocol</th>
+                                <th>Features</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ea-records-tbody">
+                            <tr><td colspan="8" style="text-align:center; color:#94a3b8;">Loading misclassified records...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Selected Record 71-Feature Inspector -->
+                <div id="ea-feature-inspector" style="display:none; margin-top:16px; padding:14px; border-radius:8px; background:rgba(15,23,42,0.75); border:1px solid rgba(56,189,248,0.3);">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                        <strong id="ea-inspector-title" style="color:#38bdf8;">71-Feature Vector</strong>
+                        <button type="button" class="btn btn-outline" onclick="document.getElementById('ea-feature-inspector').style.display='none'" style="padding:4px 10px; font-size:0.78rem;">Close</button>
+                    </div>
+                    <div id="ea-inspector-grid" class="mono" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:6px 12px; font-size:0.75rem; max-height:260px; overflow-y:auto;"></div>
+                </div>
+            </div>
         </section>
 
         <!-- =============================================================== -->
@@ -3622,12 +3726,165 @@
             }
         }
 
+        let _errorAnalysisData = null;
+        let _activeErrorCategory = 'ALL';
+
+        function setErrorCategoryFilter(category) {
+            _activeErrorCategory = category;
+            document.querySelectorAll('.ea-filter-btn').forEach(btn => {
+                const isActive = btn.getAttribute('data-cat') === category;
+                btn.className = isActive ? 'btn btn-primary ea-filter-btn' : 'btn btn-outline ea-filter-btn';
+            });
+            renderFilteredErrorRecords();
+        }
+
+        function inspectMisclassifiedFeatures(rowIndex) {
+            if (!_errorAnalysisData || !Array.isArray(_errorAnalysisData.records)) return;
+            const rec = _errorAnalysisData.records.find(r => r.original_row_index === rowIndex);
+            if (!rec) return;
+
+            const box = document.getElementById('ea-feature-inspector');
+            const title = document.getElementById('ea-inspector-title');
+            const grid = document.getElementById('ea-inspector-grid');
+            if (!box || !title || !grid) return;
+
+            title.innerText = `Row #${rec.original_row_index} | Actual: ${rec.actual_label} -> Predicted: ${rec.predicted_label} (${rec.prediction_confidence !== null ? rec.prediction_confidence.toFixed(2) + '%' : 'N/A'})`;
+            const entries = Object.entries(rec.features || {});
+            grid.innerHTML = entries.map(([k, v]) =>
+                `<div style="padding:3px 6px; background:rgba(30,41,59,0.5); border-radius:4px;"><span style="color:#94a3b8;">${escapeHtml(k)}:</span> <span style="color:#f8fafc;">${Number(v).toLocaleString(undefined, { maximumFractionDigits: 4 })}</span></div>`
+            ).join('');
+            box.style.display = 'block';
+        }
+
+        function renderFilteredErrorRecords() {
+            const tbody = document.getElementById('ea-records-tbody');
+            const countEl = document.getElementById('ea-filter-count');
+            const modeEl = document.getElementById('ea-match-mode');
+            if (!tbody || !_errorAnalysisData) return;
+
+            const mode = modeEl ? modeEl.value : 'either';
+            const records = _errorAnalysisData.records || [];
+            const filtered = _activeErrorCategory === 'ALL'
+                ? records
+                : records.filter(r => {
+                    if (mode === 'actual') return r.actual_label === _activeErrorCategory;
+                    if (mode === 'predicted') return r.predicted_label === _activeErrorCategory;
+                    return r.actual_label === _activeErrorCategory || r.predicted_label === _activeErrorCategory;
+                });
+
+            if (countEl) countEl.innerText = `Showing ${filtered.length} of ${records.length} misclassified records`;
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:#94a3b8;">No misclassified records match this filter.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(r => {
+                const predConf = r.prediction_confidence !== null && r.prediction_confidence !== undefined
+                    ? `${Number(r.prediction_confidence).toFixed(2)}%`
+                    : 'N/A';
+                const actConf = r.actual_label_confidence !== null && r.actual_label_confidence !== undefined
+                    ? `${Number(r.actual_label_confidence).toFixed(2)}%`
+                    : 'N/A';
+                const metaText = r.flow_id && !r.flow_id.startsWith('N/A')
+                    ? `${escapeHtml(r.flow_id)} | ${escapeHtml(r.source_ip)}:${escapeHtml(r.source_port)} -> ${escapeHtml(r.destination_ip)} (${escapeHtml(r.protocol)})`
+                    : 'N/A (not in benchmark CSV)';
+                return `
+                    <tr>
+                        <td class="mono">#${r.original_row_index}</td>
+                        <td class="mono">${r.destination_port}</td>
+                        <td><span class="badge badge-SAFE">${escapeHtml(r.actual_label)}</span></td>
+                        <td><span class="badge badge-CRITICAL">${escapeHtml(r.predicted_label)}</span></td>
+                        <td class="mono" style="color:#f87171;">${predConf}</td>
+                        <td class="mono" style="color:#34d399;">${actConf}</td>
+                        <td class="mono" style="font-size:0.76rem; color:#94a3b8;">${metaText}</td>
+                        <td><button type="button" class="btn btn-outline" onclick="inspectMisclassifiedFeatures(${r.original_row_index})" style="padding:4px 10px; font-size:0.76rem;">Inspect 71 Features</button></td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        async function loadErrorAnalysis() {
+            const badgeEl = document.getElementById('ea-verified-badge');
+            const subEl = document.getElementById('ea-subtitle');
+            const integrityEl = document.getElementById('ea-integrity-box');
+            const pairsEl = document.getElementById('ea-pairs-list');
+            const reasonsEl = document.getElementById('ea-reasons-list');
+            const featTbody = document.getElementById('ea-features-tbody');
+
+            try {
+                const res = await fetch('/api/error-analysis');
+                if (!res.ok) {
+                    if (badgeEl) { badgeEl.innerText = `UNAVAILABLE (HTTP ${res.status})`; badgeEl.className = 'badge badge-CRITICAL'; }
+                    if (integrityEl) integrityEl.innerText = 'Error analysis unavailable.';
+                    return;
+                }
+                const data = await res.json();
+                if (data.misclassified_records_count !== 48 || !Array.isArray(data.records) || data.records.length !== 48) {
+                    if (badgeEl) { badgeEl.innerText = 'COUNT MISMATCH'; badgeEl.className = 'badge badge-CRITICAL'; }
+                    return;
+                }
+
+                _errorAnalysisData = data;
+                if (badgeEl) {
+                    badgeEl.innerText = `VERIFIED: ${data.misclassified_records_count} / ${data.total_test_records} ERRORS`;
+                    badgeEl.className = 'badge badge-SAFE';
+                }
+                if (subEl) {
+                    subEl.innerText = `Verified ${data.misclassified_records_count} incorrect predictions (${data.error_rate_percent}% error rate) across ${data.feature_count} statistical features.`;
+                }
+
+                const audit = data.data_integrity_audit || {};
+                if (integrityEl) {
+                    integrityEl.innerHTML = `
+                        <strong>Data Integrity Audit (Separate from Classification Errors):</strong>
+                        Raw CSV rows loaded: <span class="mono">${audit.raw_csv_rows_loaded}</span> |
+                        Missing rows (load/preprocess/predict): <span class="mono" style="color:#34d399;">${audit.missing_rows_during_loading_or_preprocessing} / ${audit.missing_rows_during_prediction}</span> |
+                        Missing feature values in test set: <span class="mono" style="color:#34d399;">${audit.missing_feature_values_in_test}</span> |
+                        Inf/NaN dropped: <span class="mono">${audit.inf_nan_rows_dropped}</span> |
+                        Duplicates dropped: <span class="mono">${audit.duplicate_rows_dropped}</span>
+                        <div style="margin-top:6px; color:#94a3b8; font-size:0.8rem;">${escapeHtml(audit.note || '')}</div>
+                    `;
+                }
+
+                if (pairsEl && Array.isArray(data.actual_vs_predicted_breakdown)) {
+                    pairsEl.innerHTML = data.actual_vs_predicted_breakdown.map(p =>
+                        `<div>• <strong>${escapeHtml(p.actual)}</strong> → <span style="color:#f87171;">${escapeHtml(p.predicted)}</span>: <strong>${p.count}</strong></div>`
+                    ).join('');
+                }
+
+                if (reasonsEl && Array.isArray(data.possible_reasons)) {
+                    reasonsEl.innerHTML = data.possible_reasons.map(r =>
+                        `<div style="margin-bottom:8px;"><strong style="color:#38bdf8;">${escapeHtml(r.pattern)}:</strong> ${escapeHtml(r.explanation)}</div>`
+                    ).join('');
+                }
+
+                if (featTbody && Array.isArray(data.top_differing_features)) {
+                    featTbody.innerHTML = data.top_differing_features.map(f => `
+                        <tr>
+                            <td><strong>${escapeHtml(f.feature)}</strong></td>
+                            <td class="mono">${Number(f.correct_mean).toLocaleString(undefined, { maximumFractionDigits: 4 })}</td>
+                            <td class="mono" style="color:#f59e0b;">${Number(f.incorrect_mean).toLocaleString(undefined, { maximumFractionDigits: 4 })}</td>
+                            <td class="mono">${Number(f.mean_difference).toLocaleString(undefined, { maximumFractionDigits: 4 })}</td>
+                            <td class="mono" style="color:#38bdf8;">${Number(f.standardized_diff).toFixed(4)}</td>
+                        </tr>
+                    `).join('');
+                }
+
+                renderFilteredErrorRecords();
+            } catch (e) {
+                console.warn('Failed to load /api/error-analysis:', e);
+                if (badgeEl) { badgeEl.innerText = 'UNAVAILABLE'; badgeEl.className = 'badge badge-CRITICAL'; }
+            }
+        }
+
         window.addEventListener('DOMContentLoaded', () => {
             initTimelineChart();
             initDoughnutChart();
             checkSimulatorHealth();
             loadIntelProviderStatus();
             loadModelEvaluationMetrics();
+            loadErrorAnalysis();
             loadStats();
             loadTimeseries();
             loadAlerts();
