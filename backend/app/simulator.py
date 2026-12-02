@@ -10,6 +10,7 @@ import random
 import asyncio
 import logging
 import traceback
+from collections import deque
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import List, Dict, Any, Optional, Tuple
@@ -19,6 +20,7 @@ import pandas as pd
 
 import config
 import predict
+import preprocessing
 from backend.app.stream_manager import stream_broadcaster
 
 logger = logging.getLogger(__name__)
@@ -60,6 +62,13 @@ class NetworkTrafficSimulator:
         self.last_tick_at: Optional[str] = None
         self.flows_generated: int = 0
         self.last_error: Optional[str] = None
+        self._last_selected_true_label: str = "BENIGN"
+
+        # Live Ground-Truth vs Prediction Tracker
+        self.live_eval_total: int = 0
+        self.live_eval_correct: int = 0
+        self.live_eval_errors: int = 0
+        self.live_recent_errors: deque = deque(maxlen=50)
         
         # Burst State
         self._burst_counter: int = 0
@@ -158,8 +167,10 @@ class NetworkTrafficSimulator:
             pool = self.attack_pool.get(self._active_burst_category)
             if pool:
                 flow = dict(random.choice(pool))
+                self._last_selected_true_label = self._active_burst_category
             else:
                 flow = dict(random.choice(self.benign_pool)) if self.benign_pool else {}
+                self._last_selected_true_label = "BENIGN"
             src_ip = self._active_burst_attacker_ip
             dst_ip = random.choice(TARGET_SERVERS)
             return flow, src_ip, dst_ip
@@ -180,10 +191,12 @@ class NetworkTrafficSimulator:
         if is_attack:
             cat = random.choice(list(self.attack_pool.keys()))
             flow = dict(random.choice(self.attack_pool[cat]))
+            self._last_selected_true_label = cat
             src_ip = random.choice(ATTACK_IPS)
             dst_ip = random.choice(TARGET_SERVERS)
         else:
             flow = dict(random.choice(self.benign_pool)) if self.benign_pool else {}
+            self._last_selected_true_label = "BENIGN"
             src_ip = random.choice(BENIGN_IPS)
             dst_ip = random.choice(TARGET_SERVERS)
 
@@ -209,16 +222,51 @@ class NetworkTrafficSimulator:
             log_to_db=True
         )
 
+    def _record_live_evaluation(self, true_label: str, result: Dict[str, Any], src_ip: str, dst_ip: str) -> None:
+        """Compares ground-truth simulated flow label with actual SVM prediction in real time."""
+        actual = preprocessing.canonicalize_label(true_label)
+        predicted = str(result.get("prediction", "Unknown"))
+        self.live_eval_total += 1
+        if predicted == actual:
+            self.live_eval_correct += 1
+        else:
+            self.live_eval_errors += 1
+            self.live_recent_errors.appendleft({
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "source_ip": src_ip,
+                "destination_ip": dst_ip,
+                "actual_label": actual,
+                "predicted_label": predicted,
+                "confidence": round(float(result.get("confidence", 0.0)), 2),
+            })
+
+    def get_live_evaluation_metrics(self) -> Dict[str, Any]:
+        """Returns real-time ground-truth vs prediction metrics for live simulated flows."""
+        total = self.live_eval_total
+        acc = round((self.live_eval_correct / total) * 100.0, 2) if total > 0 else None
+        err_rate = round((self.live_eval_errors / total) * 100.0, 2) if total > 0 else None
+        return {
+            "live_total": total,
+            "live_correct": self.live_eval_correct,
+            "live_errors": self.live_eval_errors,
+            "live_accuracy_percent": acc,
+            "live_error_percent": err_rate,
+            "recent_errors": list(self.live_recent_errors),
+            "updated_at": self.last_tick_at,
+        }
+
     async def _simulation_step(self, predictor: predict.NIDSPredictor) -> Optional[Dict[str, Any]]:
         """Executes a single flow generation in thread executor and notifies listeners."""
         flow, src_ip, dst_ip = self._get_next_flow()
         if not flow:
             return None
+        true_label = self._last_selected_true_label
 
         flow_with_noise = self._apply_subtle_noise(flow)
 
         # Execute prediction through standard NIDS inference pipeline (~0.3ms latency)
         result = self._predict_and_store_sync(predictor, flow_with_noise, src_ip, dst_ip)
+        self._record_live_evaluation(true_label, result, src_ip, dst_ip)
 
         # Update diagnostics
         self.last_tick_time = time.time()
@@ -282,8 +330,10 @@ class NetworkTrafficSimulator:
             flow, src_ip, dst_ip = self._get_next_flow()
             if not flow:
                 break
+            true_label = self._last_selected_true_label
             flow_noised = self._apply_subtle_noise(flow)
-            self._predict_and_store_sync(predictor, flow_noised, src_ip, dst_ip)
+            res = self._predict_and_store_sync(predictor, flow_noised, src_ip, dst_ip)
+            self._record_live_evaluation(true_label, res, src_ip, dst_ip)
             self.flows_generated += 1
             count += 1
 

@@ -1775,6 +1775,39 @@
         <!-- MODULE 4: MODEL EVALUATION & RESEARCH METRICS -->
         <!-- =============================================================== -->
         <section id="tab-model-evaluation" class="tab-pane">
+            <!-- Live Stream Evaluation Tracker (Real-Time) -->
+            <div class="card" style="margin-bottom:16px; border:1px solid rgba(16,185,129,0.28);">
+                <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                    <div class="card-title-group">
+                        <div class="card-title">⚡ Live Model Performance Tracker (Real-Time Stream)</div>
+                        <div class="card-explanation">Tracks live simulated CIC-IDS2017 flows against the trained SVC model every 3 seconds.</div>
+                    </div>
+                    <span id="live-eval-badge" class="badge badge-SAFE">LIVE TRACKING</span>
+                </div>
+                <div class="metrics-grid" style="margin-bottom:12px;">
+                    <div class="metric-card">
+                        <div class="metric-title">Live Flows Evaluated</div>
+                        <div class="metric-value" id="live-eval-total" style="color:#38bdf8;">0</div>
+                        <div class="metric-sub">Since server start</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-title">Live Accuracy</div>
+                        <div class="metric-value" id="live-eval-acc" style="color:#34d399;">--</div>
+                        <div class="metric-sub" id="live-eval-correct-sub">0 correct predictions</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-title">Live Errors Occurred</div>
+                        <div class="metric-value" id="live-eval-errors" style="color:#f87171;">0</div>
+                        <div class="metric-sub" id="live-eval-err-pct">0.00% live error rate</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-title">Latest Live Error</div>
+                        <div class="metric-value" id="live-eval-latest" style="color:#f59e0b; font-size:0.95rem;">None yet</div>
+                        <div class="metric-sub" id="live-eval-updated">Waiting for stream...</div>
+                    </div>
+                </div>
+            </div>
+
             <!-- Provenance / Error Banner -->
             <div id="eval-provenance-banner" class="card" style="margin-bottom:16px; padding:12px 18px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
                 <div id="eval-provenance-note" class="mono" style="font-size:0.84rem; color:#94a3b8;">Loading held-out test metrics from /api/metrics...</div>
@@ -3878,12 +3911,50 @@
             }
         }
 
+        async function loadLiveEvaluationMetrics() {
+            try {
+                const res = await fetch('/api/metrics/live');
+                if (!res.ok) return;
+                const d = await res.json();
+
+                const totalEl = document.getElementById('live-eval-total');
+                const accEl = document.getElementById('live-eval-acc');
+                const corrSubEl = document.getElementById('live-eval-correct-sub');
+                const errEl = document.getElementById('live-eval-errors');
+                const errPctEl = document.getElementById('live-eval-err-pct');
+                const latestEl = document.getElementById('live-eval-latest');
+                const updEl = document.getElementById('live-eval-updated');
+
+                if (totalEl) totalEl.innerText = d.live_total ?? 0;
+                if (accEl) accEl.innerText = d.live_accuracy_percent !== null && d.live_accuracy_percent !== undefined ? `${d.live_accuracy_percent.toFixed(2)}%` : '--';
+                if (corrSubEl) corrSubEl.innerText = `${d.live_correct ?? 0} correct predictions`;
+                if (errEl) errEl.innerText = d.live_errors ?? 0;
+                if (errPctEl) errPctEl.innerText = `${(d.live_error_percent ?? 0).toFixed(2)}% live error rate`;
+
+                const recent = d.recent_errors || [];
+                if (latestEl) {
+                    if (recent.length > 0) {
+                        const r = recent[0];
+                        latestEl.innerText = `${r.actual_label} → ${r.predicted_label} (${r.confidence}%)`;
+                    } else {
+                        latestEl.innerText = '0 errors so far';
+                    }
+                }
+                if (updEl && d.updated_at) {
+                    updEl.innerText = `Updated ${new Date(d.updated_at).toLocaleTimeString()}`;
+                }
+            } catch (e) {
+                console.warn('Live eval metrics fetch skipped:', e);
+            }
+        }
+
         window.addEventListener('DOMContentLoaded', () => {
             initTimelineChart();
             initDoughnutChart();
             checkSimulatorHealth();
             loadIntelProviderStatus();
             loadModelEvaluationMetrics();
+            loadLiveEvaluationMetrics();
             loadErrorAnalysis();
             loadStats();
             loadTimeseries();
@@ -3897,6 +3968,7 @@
             // Periodic polling fallback
             setInterval(checkSimulatorHealth, 4000);
             setInterval(loadStats, 3000);
+            setInterval(loadLiveEvaluationMetrics, 3000);
             setInterval(loadTimeseries, 15000);
         });
     </script>

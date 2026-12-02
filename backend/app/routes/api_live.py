@@ -58,6 +58,13 @@ def get_real_metrics():
     return payload
 
 
+@router.get("/metrics/live")
+def get_live_evaluation_metrics():
+    """Returns real-time ground-truth vs prediction accuracy and error count for live simulated flows."""
+    simulator.traffic_simulator.catch_up_sync()
+    return simulator.traffic_simulator.get_live_evaluation_metrics()
+
+
 @router.get("/error-analysis")
 def get_error_analysis(
     category: Optional[str] = Query(None, description="Filter by class (e.g. BENIGN, Bot, SSH-Patator, Web Attack)"),
