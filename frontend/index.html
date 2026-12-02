@@ -1072,7 +1072,7 @@
             <div class="dual-engine-banner">
                 <div class="dual-engine-pill">
                     <span style="color:#38bdf8;">🧠 ENGINE A:</span>
-                    <span>71-Feature Multiclass RBF Support Vector Machine (CIC-IDS2017 Benchmark • Latency &lt;0.3ms)</span>
+                    <span id="header-engine-a-text">71-Feature Multiclass RBF Support Vector Machine (CIC-IDS2017 • Replay simulation from held-out test flows)</span>
                 </div>
                 <div class="dual-engine-pill">
                     <span style="color:#a78bfa;">🌐 ENGINE B:</span>
@@ -1290,12 +1290,12 @@
                 <!-- Quick Pick Pills -->
                 <div class="quick-ip-pills">
                     <span style="font-size:0.75rem; color:var(--text-muted); font-weight:600;">QUICK TARGETS:</span>
-                    <span class="ip-pill" onclick="quickFillIP('8.8.8.8')">8.8.8.8 (Google DNS - Clean)</span>
-                    <span class="ip-pill" onclick="quickFillIP('1.1.1.1')">1.1.1.1 (Cloudflare - Clean)</span>
-                    <span class="ip-pill" onclick="quickFillIP('185.220.101.1')">185.220.101.1 (Tor Exit Node)</span>
-                    <span class="ip-pill" onclick="quickFillIP('45.155.205.233')">45.155.205.233 (Known Scanner)</span>
+                    <span class="ip-pill" onclick="quickFillIP('8.8.8.8')">8.8.8.8</span>
+                    <span class="ip-pill" onclick="quickFillIP('1.1.1.1')">1.1.1.1</span>
+                    <span class="ip-pill" onclick="quickFillIP('185.220.101.1')">185.220.101.1</span>
+                    <span class="ip-pill" onclick="quickFillIP('45.155.205.233')">45.155.205.233</span>
                     <span class="ip-pill" onclick="quickFillIP('192.168.1.1')">192.168.1.1 (RFC 1918 Private)</span>
-                    <span class="ip-pill" onclick="quickFillIP('2001:4860:4860::8888')">2001:4860:4860::8888 (Google IPv6)</span>
+                    <span class="ip-pill" onclick="quickFillIP('2001:4860:4860::8888')">2001:4860:4860::8888</span>
                     <span class="ip-pill" onclick="quickFillIP('::1')">::1 (IPv6 Loopback)</span>
                 </div>
 
@@ -1514,7 +1514,7 @@
 
                 <!-- Quick Target Pills -->
                 <div class="quick-ip-pills">
-                    <span style="font-size:0.75rem; color:var(--text-muted); font-weight:600;">BENCHMARK SAMPLE TARGETS:</span>
+                    <span style="font-size:0.75rem; color:var(--text-muted); font-weight:600;">BENCHMARK REPLAY SAMPLE (CIC-IDS2017 flows mapped to demo IPs — not real traffic from these public IPs):</span>
                     <span class="ip-pill" onclick="quickFillAnalyzerIP('185.220.101.5')">185.220.101.5 (DDoS LOIC)</span>
                     <span class="ip-pill" onclick="quickFillAnalyzerIP('45.33.32.156')">45.33.32.156 (PortScan SYN)</span>
                     <span class="ip-pill" onclick="quickFillAnalyzerIP('194.26.29.112')">194.26.29.112 (FTP Brute Force)</span>
@@ -1654,7 +1654,7 @@
                                         <th>Dest Port</th>
                                         <th>Duration (s)</th>
                                         <th>Predicted Class</th>
-                                        <th>True Model Confidence</th>
+                                        <th>Predicted probability (Platt-scaled)</th>
                                         <th>Severity</th>
                                         <th>Status</th>
                                     </tr>
@@ -1748,7 +1748,7 @@
 
                         <div style="min-width:180px;">
                             <div style="display:flex; justify-content:space-between; font-size:0.78rem; font-weight:700;">
-                                <span>TRUE MODEL CONFIDENCE</span>
+                                <span>PREDICTED PROBABILITY (PLATT-SCALED)</span>
                                 <span id="res-confidence-val" class="mono">--%</span>
                             </div>
                             <div class="conf-meter" style="margin-top:4px; height:8px;">
@@ -1758,7 +1758,7 @@
                     </div>
 
                     <div style="font-size:0.74rem; color:var(--text-secondary); margin-top:8px;" id="res-latency">
-                        ⚡ Inference latency: 0.28 ms • 71 statistical features evaluated
+                        ⚡ Inference latency: Run classification to measure (71 statistical features)
                     </div>
 
                     <div style="margin-top:14px; border-top:1px solid rgba(51, 65, 85, 0.4); padding-top:10px;">
@@ -2182,8 +2182,8 @@
                     </div>
                     <div class="metric-card">
                         <div class="metric-title">Peak Bursts Observed</div>
-                        <div class="metric-value mono" style="color:#f43f5e;">120.0</div>
-                        <div class="metric-sub">peak flows / min</div>
+                        <div class="metric-value mono" id="analytics-peak-burst" style="color:#f43f5e;">--</div>
+                        <div class="metric-sub">rolling max flows / min (30m)</div>
                     </div>
                     <div class="metric-card">
                         <div class="metric-title">Simulator Status</div>
@@ -2315,7 +2315,7 @@
                 <div class="steps-container">
                     <div class="step-item">
                         <div class="step-name">1. Libpcap / Scapy</div>
-                        <div class="step-caption">Raw packet sniffer bound to promiscuous network interfaces in bare-metal deployments.</div>
+                        <div class="step-caption">Reference architecture for bare-metal deployment (not active on cloud demo).</div>
                     </div>
                     <div class="step-item">
                         <div class="step-name">2. Flow Aggregator</div>
@@ -2362,12 +2362,8 @@
                 <!-- Specs Grid -->
                 <div class="steps-container">
                     <div class="step-item">
-                        <div class="step-name">Hardware Platform</div>
-                        <div class="step-caption">Intel Core i3-1215U (6 cores / 8 threads), 8 GB RAM, Windows 11 / Render Linux Cloud Container.</div>
-                    </div>
-                    <div class="step-item">
                         <div class="step-name">Resource Optimization</div>
-                        <div class="step-caption">Single worker Uvicorn setup, non-blocking asyncio event loop, &lt;140 MB memory footprint (within Render 512MB limit).</div>
+                        <div class="step-caption">Single worker Uvicorn setup, non-blocking asyncio event loop, designed for 512 MB cloud limits.</div>
                     </div>
                     <div class="step-item">
                         <div class="step-name">Multi-Database Engine</div>
@@ -2868,6 +2864,12 @@
                         timelineChart.data.datasets[0].data = data.map(d => d.benign);
                         timelineChart.data.datasets[1].data = data.map(d => d.attack);
                         timelineChart.update();
+
+                        const peakEl = document.getElementById('analytics-peak-burst');
+                        if (peakEl) {
+                            const peak = Math.max(...data.map(d => Number(d.benign || 0) + Number(d.attack || 0)));
+                            peakEl.innerText = peak.toFixed(1);
+                        }
                         return;
                     }
                 }
@@ -3655,8 +3657,8 @@
 
                 if (d.simulator_running) {
                     badge.className = "sim-badge";
-                    badge.innerText = `⚡ SIMULATION ACTIVE (${Number(d.flows_generated || 0).toLocaleString()} flows)`;
-                    badge.title = "Replaying CIC-IDS2017 benchmark flows through SVM";
+                    badge.innerText = `⚡ REPLAY SIMULATION (${Number(d.flows_generated || 0).toLocaleString()} held-out flows)`;
+                    badge.title = "Replay simulation from held-out test flows";
                 } else {
                     badge.className = "sim-badge stopped";
                     badge.innerText = `⚠️ SIMULATION STOPPED`;
@@ -3774,6 +3776,12 @@
                     typeof d.latency_ms.p95 === 'number'
                         ? `p95: ${d.latency_ms.p95.toFixed(3)} ms (1-row predict)`
                         : 'Average inference time per flow';
+
+                const hdrA = document.getElementById('header-engine-a-text');
+                if (hdrA && d.latency_ms) {
+                    const p95Text = typeof d.latency_ms.p95 === 'number' ? ` • p95: ${d.latency_ms.p95.toFixed(2)}ms` : '';
+                    hdrA.innerText = `${d.n_features}-Feature Multiclass RBF SVM (CIC-IDS2017 • Mean latency: ${d.latency_ms.mean.toFixed(2)}ms${p95Text})`;
+                }
 
                 const hp = d.hyperparameters || {};
                 document.getElementById('eval-arch-subtitle').innerText =
