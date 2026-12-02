@@ -13,6 +13,7 @@ from backend.app.schemas import (
     BatchPredictionResponse
 )
 from backend.app.services.model_service import get_model_service, ModelService
+from backend.app.live_eval_tracker import live_eval_tracker
 from backend.app.websocket_manager import ws_manager
 
 router = APIRouter(tags=["Prediction"])
@@ -28,16 +29,23 @@ def predict_single(flow: FlowFeatures, service: ModelService = Depends(get_model
         data.update(extra)
         
         result = service.predict_flow(data)
-        
-        # Real-time WebSocket alert broadcast
-        if result.get("status") == "ATTACK" or result.get("is_anomaly"):
-            try:
-                loop = asyncio.get_event_loop()
-                if loop.is_running():
+
+        # Ordinary /predict traffic has no ground-truth label: track separately, never count as model error
+        snapshot = live_eval_tracker.record_unlabelled_flow(
+            predicted_label=str(result.get("prediction", "Unknown")),
+            status=str(result.get("status", "SAFE")),
+        )
+
+        # Real-time WebSocket broadcasts
+        try:
+            loop = asyncio.get_event_loop()
+            if loop.is_running():
+                loop.create_task(ws_manager.broadcast_event("LIVE_EVAL_UPDATE", snapshot))
+                if result.get("status") == "ATTACK" or result.get("is_anomaly"):
                     loop.create_task(ws_manager.broadcast_alert(result))
-            except Exception:
-                pass
-                
+        except Exception:
+            pass
+
         return result
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Prediction error: {str(e)}")

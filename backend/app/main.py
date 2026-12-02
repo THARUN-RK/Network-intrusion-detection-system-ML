@@ -13,6 +13,7 @@ import predict
 from backend.app.schemas import HealthResponse, ModelInfoResponse
 from backend.app.routes import prediction, analytics, history, auth_routes, soc_routes, api_live, threat_intel_routes
 from backend.app.websocket_manager import ws_manager
+from backend.app.live_eval_tracker import live_eval_tracker
 from backend.app.simulator import traffic_simulator
 
 
@@ -76,6 +77,10 @@ async def websocket_alerts_endpoint(websocket: WebSocket):
     """WebSocket channel for live threat streaming and instant alert notifications."""
     await ws_manager.connect(websocket)
     try:
+        # Immediately push current live evaluation state on connect
+        await websocket.send_text(
+            __import__("json").dumps({"type": "LIVE_EVAL_UPDATE", "data": live_eval_tracker.get_snapshot()})
+        )
         while True:
             # Keep-alive ping loop
             data = await websocket.receive_text()

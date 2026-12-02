@@ -21,7 +21,9 @@ import pandas as pd
 import config
 import predict
 import preprocessing
+from backend.app.live_eval_tracker import live_eval_tracker
 from backend.app.stream_manager import stream_broadcaster
+from backend.app.websocket_manager import ws_manager
 
 logger = logging.getLogger(__name__)
 
@@ -63,12 +65,6 @@ class NetworkTrafficSimulator:
         self.flows_generated: int = 0
         self.last_error: Optional[str] = None
         self._last_selected_true_label: str = "BENIGN"
-
-        # Live Ground-Truth vs Prediction Tracker
-        self.live_eval_total: int = 0
-        self.live_eval_correct: int = 0
-        self.live_eval_errors: int = 0
-        self.live_recent_errors: deque = deque(maxlen=50)
         
         # Burst State
         self._burst_counter: int = 0
@@ -222,38 +218,20 @@ class NetworkTrafficSimulator:
             log_to_db=True
         )
 
-    def _record_live_evaluation(self, true_label: str, result: Dict[str, Any], src_ip: str, dst_ip: str) -> None:
+    def _record_live_evaluation(self, true_label: str, result: Dict[str, Any], src_ip: str, dst_ip: str) -> Dict[str, Any]:
         """Compares ground-truth simulated flow label with actual SVM prediction in real time."""
-        actual = preprocessing.canonicalize_label(true_label)
-        predicted = str(result.get("prediction", "Unknown"))
-        self.live_eval_total += 1
-        if predicted == actual:
-            self.live_eval_correct += 1
-        else:
-            self.live_eval_errors += 1
-            self.live_recent_errors.appendleft({
-                "timestamp": datetime.now(timezone.utc).isoformat(),
-                "source_ip": src_ip,
-                "destination_ip": dst_ip,
-                "actual_label": actual,
-                "predicted_label": predicted,
-                "confidence": round(float(result.get("confidence", 0.0)), 2),
-            })
+        return live_eval_tracker.record_labelled_flow(
+            actual_label=true_label,
+            predicted_label=str(result.get("prediction", "Unknown")),
+            confidence=float(result.get("confidence", 0.0)),
+            source_ip=src_ip,
+            destination_ip=dst_ip,
+            source="simulator",
+        )
 
     def get_live_evaluation_metrics(self) -> Dict[str, Any]:
         """Returns real-time ground-truth vs prediction metrics for live simulated flows."""
-        total = self.live_eval_total
-        acc = round((self.live_eval_correct / total) * 100.0, 2) if total > 0 else None
-        err_rate = round((self.live_eval_errors / total) * 100.0, 2) if total > 0 else None
-        return {
-            "live_total": total,
-            "live_correct": self.live_eval_correct,
-            "live_errors": self.live_eval_errors,
-            "live_accuracy_percent": acc,
-            "live_error_percent": err_rate,
-            "recent_errors": list(self.live_recent_errors),
-            "updated_at": self.last_tick_at,
-        }
+        return live_eval_tracker.get_snapshot()
 
     async def _simulation_step(self, predictor: predict.NIDSPredictor) -> Optional[Dict[str, Any]]:
         """Executes a single flow generation in thread executor and notifies listeners."""
@@ -266,7 +244,15 @@ class NetworkTrafficSimulator:
 
         # Execute prediction through standard NIDS inference pipeline (~0.3ms latency)
         result = self._predict_and_store_sync(predictor, flow_with_noise, src_ip, dst_ip)
-        self._record_live_evaluation(true_label, result, src_ip, dst_ip)
+        eval_outcome = self._record_live_evaluation(true_label, result, src_ip, dst_ip)
+
+        # Broadcast live evaluation update (and error notification if misclassified) over WebSocket
+        try:
+            await ws_manager.broadcast_event("LIVE_EVAL_UPDATE", eval_outcome["snapshot"])
+            if eval_outcome["is_error"] and eval_outcome["error_record"]:
+                await ws_manager.broadcast_event("LIVE_MISCLASSIFICATION", eval_outcome["error_record"])
+        except Exception as e:
+            logger.debug(f"[Traffic Simulator] WebSocket live eval broadcast notice: {e}")
 
         # Update diagnostics
         self.last_tick_time = time.time()

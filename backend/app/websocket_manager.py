@@ -27,37 +27,33 @@ class ConnectionManager:
             self.active_connections.remove(websocket)
             logger.info(f"WebSocket client disconnected. Remaining: {len(self.active_connections)}")
 
-    async def broadcast_alert(self, alert_data: dict):
-        """Dispatches an intrusion alert notification to all connected dashboards."""
+    async def _broadcast(self, payload_dict: dict):
+        """Dispatches a JSON message to all active WebSocket connections."""
         if not self.active_connections:
             return
-            
-        payload = json.dumps({"type": "SECURITY_ALERT", "data": alert_data})
+
+        payload = json.dumps(payload_dict)
         disconnected = []
         for connection in self.active_connections:
             try:
                 await connection.send_text(payload)
             except Exception:
                 disconnected.append(connection)
-                
+
         for dead in disconnected:
             self.disconnect(dead)
 
+    async def broadcast_event(self, event_type: str, data: dict):
+        """Broadcasts a typed event (e.g. LIVE_EVAL_UPDATE, LIVE_MISCLASSIFICATION)."""
+        await self._broadcast({"type": event_type, "data": data})
+
+    async def broadcast_alert(self, alert_data: dict):
+        """Dispatches an intrusion alert notification to all connected dashboards."""
+        await self._broadcast({"type": "SECURITY_ALERT", "data": alert_data})
+
     async def broadcast_traffic_metric(self, metric_data: dict):
         """Pushes live packet/flow metrics."""
-        if not self.active_connections:
-            return
-            
-        payload = json.dumps({"type": "TRAFFIC_UPDATE", "data": metric_data})
-        disconnected = []
-        for connection in self.active_connections:
-            try:
-                await connection.send_text(payload)
-            except Exception:
-                disconnected.append(connection)
-                
-        for dead in disconnected:
-            self.disconnect(dead)
+        await self._broadcast({"type": "TRAFFIC_UPDATE", "data": metric_data})
 
 
 # Global singleton instance

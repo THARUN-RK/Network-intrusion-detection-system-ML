@@ -1775,35 +1775,92 @@
         <!-- MODULE 4: MODEL EVALUATION & RESEARCH METRICS -->
         <!-- =============================================================== -->
         <section id="tab-model-evaluation" class="tab-pane">
-            <!-- Live Stream Evaluation Tracker (Real-Time) -->
-            <div class="card" style="margin-bottom:16px; border:1px solid rgba(16,185,129,0.28);">
+            <!-- Real-Time Misclassification Notification Toast -->
+            <div id="live-error-toast" style="display:none; position:fixed; bottom:24px; right:24px; z-index:9999; max-width:420px; padding:14px 18px; border-radius:10px; background:rgba(127,29,29,0.95); border:1px solid #f87171; color:#fef2f2; box-shadow:0 12px 30px rgba(0,0,0,0.45);">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:4px;">
+                    <strong>🚨 Live Model Misclassification Detected</strong>
+                    <button type="button" onclick="document.getElementById('live-error-toast').style.display='none'" style="background:transparent; border:none; color:#fecaca; cursor:pointer; font-size:1rem;">✕</button>
+                </div>
+                <div id="live-error-toast-body" class="mono" style="font-size:0.82rem;"></div>
+            </div>
+
+            <!-- Live Model Error Counter (WebSocket Real-Time Stream) -->
+            <div class="card" style="margin-bottom:16px; border:1px solid rgba(16,185,129,0.32);">
                 <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                     <div class="card-title-group">
-                        <div class="card-title">⚡ Live Model Performance Tracker (Real-Time Stream)</div>
-                        <div class="card-explanation">Tracks live simulated CIC-IDS2017 flows against the trained SVC model every 3 seconds.</div>
+                        <div class="card-title">⚡ Live Model Error Counter (Labelled Test Stream via WebSocket)</div>
+                        <div class="card-explanation" id="live-eval-updated">Tracks labelled flows in real time. Historical held-out benchmark (3,000 flows / 48 errors) is kept separate below.</div>
                     </div>
-                    <span id="live-eval-badge" class="badge badge-SAFE">LIVE TRACKING</span>
+                    <span id="live-eval-badge" class="badge badge-MEDIUM">WS CONNECTING...</span>
                 </div>
-                <div class="metrics-grid" style="margin-bottom:12px;">
+
+                <!-- 5 Required Live Counters -->
+                <div class="metrics-grid" style="margin-bottom:14px;">
                     <div class="metric-card">
-                        <div class="metric-title">Live Flows Evaluated</div>
+                        <div class="metric-title">Total Processed (Labelled)</div>
                         <div class="metric-value" id="live-eval-total" style="color:#38bdf8;">0</div>
-                        <div class="metric-sub">Since server start</div>
+                        <div class="metric-sub">Ground-truth verified flows</div>
                     </div>
                     <div class="metric-card">
-                        <div class="metric-title">Live Accuracy</div>
-                        <div class="metric-value" id="live-eval-acc" style="color:#34d399;">--</div>
-                        <div class="metric-sub" id="live-eval-correct-sub">0 correct predictions</div>
+                        <div class="metric-title">Correct Predictions</div>
+                        <div class="metric-value" id="live-eval-correct" style="color:#34d399;">0</div>
+                        <div class="metric-sub">Actual == Predicted</div>
                     </div>
                     <div class="metric-card">
-                        <div class="metric-title">Live Errors Occurred</div>
+                        <div class="metric-title">Incorrect Predictions</div>
                         <div class="metric-value" id="live-eval-errors" style="color:#f87171;">0</div>
-                        <div class="metric-sub" id="live-eval-err-pct">0.00% live error rate</div>
+                        <div class="metric-sub">Verified live errors</div>
                     </div>
                     <div class="metric-card">
-                        <div class="metric-title">Latest Live Error</div>
-                        <div class="metric-value" id="live-eval-latest" style="color:#f59e0b; font-size:0.95rem;">None yet</div>
-                        <div class="metric-sub" id="live-eval-updated">Waiting for stream...</div>
+                        <div class="metric-title">Current Accuracy</div>
+                        <div class="metric-value" id="live-eval-acc" style="color:#34d399;">--</div>
+                        <div class="metric-sub">Live labelled accuracy</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-title">Current Error Percentage</div>
+                        <div class="metric-value" id="live-eval-err-pct" style="color:#f59e0b;">--</div>
+                        <div class="metric-sub">Live misclassification rate</div>
+                    </div>
+                </div>
+
+                <!-- Separate Unlabelled Traffic Strip -->
+                <div id="live-unlabelled-strip" style="margin-bottom:16px; padding:10px 14px; border-radius:8px; background:rgba(15,23,42,0.55); border:1px solid rgba(148,163,184,0.18); font-size:0.82rem; color:#cbd5e1; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+                    <span>
+                        <strong>Ordinary Unlabelled Live Traffic (Separate):</strong>
+                        <span class="mono" id="live-unlabelled-total">0</span> flows checked •
+                        <span class="mono" id="live-unlabelled-attacks" style="color:#f87171;">0</span> attacks detected
+                    </span>
+                    <span style="color:#94a3b8;">Unlabelled traffic has no ground truth and is never counted as a model error.</span>
+                </div>
+
+                <!-- Live Line Graph: Correct Predictions vs Errors Over Time -->
+                <div style="margin-bottom:18px;">
+                    <div class="card-title" style="font-size:0.95rem; margin-bottom:8px;">📈 Live Correct Predictions vs. Errors Over Time</div>
+                    <div style="height:220px; position:relative;">
+                        <canvas id="liveEvalChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Live Misclassified Records Table -->
+                <div>
+                    <div class="card-title" style="font-size:0.95rem; margin-bottom:8px;">🚨 Live Error Investigation Table (Actual vs. Predicted)</div>
+                    <div class="table-responsive" style="max-height:260px; overflow-y:auto;">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Timestamp (UTC)</th>
+                                    <th>Source → Destination</th>
+                                    <th>Actual Label</th>
+                                    <th>Predicted Label</th>
+                                    <th>Confidence</th>
+                                    <th>Source</th>
+                                </tr>
+                            </thead>
+                            <tbody id="live-eval-errors-tbody">
+                                <tr><td colspan="7" style="text-align:center; color:#94a3b8;">No live misclassifications recorded yet.</td></tr>
+                            </tbody>
+                        </table>
                     </div>
                 </div>
             </div>
@@ -3911,46 +3968,172 @@
             }
         }
 
+        let _liveEvalChart = null;
+        let _liveEvalWs = null;
+        let _liveErrorToastTimer = null;
+
+        function initLiveEvalChart() {
+            const canvas = document.getElementById('liveEvalChart');
+            if (!canvas || typeof Chart === 'undefined') return;
+            const ctx = canvas.getContext('2d');
+            _liveEvalChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [
+                        {
+                            label: 'Correct Predictions',
+                            data: [],
+                            borderColor: '#34d399',
+                            backgroundColor: 'rgba(52, 211, 153, 0.12)',
+                            tension: 0.25,
+                            fill: true,
+                            pointRadius: 2,
+                        },
+                        {
+                            label: 'Errors (Misclassified)',
+                            data: [],
+                            borderColor: '#f87171',
+                            backgroundColor: 'rgba(248, 113, 113, 0.15)',
+                            tension: 0.25,
+                            fill: true,
+                            pointRadius: 3,
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: false,
+                    plugins: {
+                        legend: { labels: { color: '#cbd5e1' } }
+                    },
+                    scales: {
+                        x: { ticks: { color: '#94a3b8', maxTicksLimit: 8 }, grid: { color: 'rgba(148,163,184,0.08)' } },
+                        y: { beginAtZero: true, ticks: { color: '#94a3b8', precision: 0 }, grid: { color: 'rgba(148,163,184,0.08)' } }
+                    }
+                }
+            });
+        }
+
+        function showLiveMisclassificationToast(err) {
+            const toast = document.getElementById('live-error-toast');
+            const body = document.getElementById('live-error-toast-body');
+            if (!toast || !body || !err) return;
+            body.innerText = `Actual: ${err.actual_label} | Predicted: ${err.predicted_label} (${Number(err.confidence).toFixed(1)}%) • ${err.source_ip} → ${err.destination_ip}`;
+            toast.style.display = 'block';
+            if (_liveErrorToastTimer) clearTimeout(_liveErrorToastTimer);
+            _liveErrorToastTimer = setTimeout(() => { toast.style.display = 'none'; }, 7000);
+        }
+
+        function applyLiveEvalSnapshot(d) {
+            if (!d) return;
+            const totalEl = document.getElementById('live-eval-total');
+            const corrEl = document.getElementById('live-eval-correct');
+            const errEl = document.getElementById('live-eval-errors');
+            const accEl = document.getElementById('live-eval-acc');
+            const errPctEl = document.getElementById('live-eval-err-pct');
+            const updEl = document.getElementById('live-eval-updated');
+            const unlabTotalEl = document.getElementById('live-unlabelled-total');
+            const unlabAtkEl = document.getElementById('live-unlabelled-attacks');
+
+            if (totalEl) totalEl.innerText = d.live_total ?? 0;
+            if (corrEl) corrEl.innerText = d.live_correct ?? 0;
+            if (errEl) errEl.innerText = d.live_errors ?? 0;
+            if (accEl) accEl.innerText = (d.live_accuracy_percent !== null && d.live_accuracy_percent !== undefined) ? `${Number(d.live_accuracy_percent).toFixed(2)}%` : '--';
+            if (errPctEl) errPctEl.innerText = (d.live_error_percent !== null && d.live_error_percent !== undefined) ? `${Number(d.live_error_percent).toFixed(2)}%` : '--';
+            if (updEl && d.updated_at) {
+                updEl.innerText = `Live labelled stream updated at ${new Date(d.updated_at).toLocaleTimeString()} (historical benchmark kept separate below).`;
+            }
+
+            const unlab = d.unlabelled_traffic || {};
+            if (unlabTotalEl) unlabTotalEl.innerText = unlab.total ?? 0;
+            if (unlabAtkEl) unlabAtkEl.innerText = unlab.attacks_detected ?? 0;
+
+            if (_liveEvalChart && Array.isArray(d.timeline)) {
+                _liveEvalChart.data.labels = d.timeline.map(pt => new Date(pt.timestamp).toLocaleTimeString());
+                _liveEvalChart.data.datasets[0].data = d.timeline.map(pt => pt.correct_predictions);
+                _liveEvalChart.data.datasets[1].data = d.timeline.map(pt => pt.incorrect_predictions);
+                _liveEvalChart.update('none');
+            }
+
+            const tbody = document.getElementById('live-eval-errors-tbody');
+            const recent = d.recent_errors || [];
+            if (tbody) {
+                if (recent.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#94a3b8;">No live misclassifications recorded yet.</td></tr>';
+                } else {
+                    tbody.innerHTML = recent.map(r => `
+                        <tr>
+                            <td class="mono">#${r.id ?? '-'}</td>
+                            <td class="mono">${new Date(r.timestamp).toLocaleTimeString()}</td>
+                            <td class="mono">${escapeHtml(r.source_ip || 'N/A')} → ${escapeHtml(r.destination_ip || 'N/A')}</td>
+                            <td><span class="badge badge-SAFE">${escapeHtml(r.actual_label)}</span></td>
+                            <td><span class="badge badge-CRITICAL">${escapeHtml(r.predicted_label)}</span></td>
+                            <td class="mono" style="color:#f87171;">${Number(r.confidence).toFixed(2)}%</td>
+                            <td class="mono">${escapeHtml(r.source || 'simulator')}</td>
+                        </tr>
+                    `).join('');
+                }
+            }
+        }
+
         async function loadLiveEvaluationMetrics() {
             try {
                 const res = await fetch('/api/metrics/live');
                 if (!res.ok) return;
                 const d = await res.json();
-
-                const totalEl = document.getElementById('live-eval-total');
-                const accEl = document.getElementById('live-eval-acc');
-                const corrSubEl = document.getElementById('live-eval-correct-sub');
-                const errEl = document.getElementById('live-eval-errors');
-                const errPctEl = document.getElementById('live-eval-err-pct');
-                const latestEl = document.getElementById('live-eval-latest');
-                const updEl = document.getElementById('live-eval-updated');
-
-                if (totalEl) totalEl.innerText = d.live_total ?? 0;
-                if (accEl) accEl.innerText = d.live_accuracy_percent !== null && d.live_accuracy_percent !== undefined ? `${d.live_accuracy_percent.toFixed(2)}%` : '--';
-                if (corrSubEl) corrSubEl.innerText = `${d.live_correct ?? 0} correct predictions`;
-                if (errEl) errEl.innerText = d.live_errors ?? 0;
-                if (errPctEl) errPctEl.innerText = `${(d.live_error_percent ?? 0).toFixed(2)}% live error rate`;
-
-                const recent = d.recent_errors || [];
-                if (latestEl) {
-                    if (recent.length > 0) {
-                        const r = recent[0];
-                        latestEl.innerText = `${r.actual_label} → ${r.predicted_label} (${r.confidence}%)`;
-                    } else {
-                        latestEl.innerText = '0 errors so far';
-                    }
-                }
-                if (updEl && d.updated_at) {
-                    updEl.innerText = `Updated ${new Date(d.updated_at).toLocaleTimeString()}`;
-                }
+                applyLiveEvalSnapshot(d);
             } catch (e) {
                 console.warn('Live eval metrics fetch skipped:', e);
+            }
+        }
+
+        function initLiveEvalWebSocket() {
+            const badgeEl = document.getElementById('live-eval-badge');
+            const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const wsUrl = `${proto}//${window.location.host}/ws/alerts`;
+            try {
+                _liveEvalWs = new WebSocket(wsUrl);
+                _liveEvalWs.onopen = () => {
+                    if (badgeEl) {
+                        badgeEl.innerText = 'WS LIVE';
+                        badgeEl.className = 'badge badge-SAFE';
+                    }
+                    setInterval(() => {
+                        if (_liveEvalWs && _liveEvalWs.readyState === WebSocket.OPEN) {
+                            _liveEvalWs.send('ping');
+                        }
+                    }, 20000);
+                };
+                _liveEvalWs.onmessage = (evt) => {
+                    try {
+                        const msg = JSON.parse(evt.data);
+                        if (msg.type === 'LIVE_EVAL_UPDATE') {
+                            applyLiveEvalSnapshot(msg.data);
+                        } else if (msg.type === 'LIVE_MISCLASSIFICATION') {
+                            showLiveMisclassificationToast(msg.data);
+                        }
+                    } catch (err) {
+                        // ignore pong or non-JSON keepalive
+                    }
+                };
+                _liveEvalWs.onclose = () => {
+                    if (badgeEl) {
+                        badgeEl.innerText = 'WS RECONNECTING...';
+                        badgeEl.className = 'badge badge-MEDIUM';
+                    }
+                    setTimeout(initLiveEvalWebSocket, 4000);
+                };
+            } catch (e) {
+                console.warn('WebSocket init failed:', e);
             }
         }
 
         window.addEventListener('DOMContentLoaded', () => {
             initTimelineChart();
             initDoughnutChart();
+            initLiveEvalChart();
             checkSimulatorHealth();
             loadIntelProviderStatus();
             loadModelEvaluationMetrics();
@@ -3960,6 +4143,7 @@
             loadTimeseries();
             loadAlerts();
             initStream();
+            initLiveEvalWebSocket();
 
             // Check URL hash for initial tab
             handleHashChange();

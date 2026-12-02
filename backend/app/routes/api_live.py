@@ -7,12 +7,14 @@ import asyncio
 import logging
 from typing import Dict, Any, List, Optional
 from pathlib import Path
-from fastapi import APIRouter, Request, Query, HTTPException
+from fastapi import APIRouter, Request, Query, HTTPException, Body
 from fastapi.responses import StreamingResponse, FileResponse
 
 import database
 from backend.app.stream_manager import stream_broadcaster
 from backend.app import simulator
+from backend.app.live_eval_tracker import live_eval_tracker
+from backend.app.websocket_manager import ws_manager
 import predict
 
 logger = logging.getLogger(__name__)
@@ -62,7 +64,65 @@ def get_real_metrics():
 def get_live_evaluation_metrics():
     """Returns real-time ground-truth vs prediction accuracy and error count for live simulated flows."""
     simulator.traffic_simulator.catch_up_sync()
-    return simulator.traffic_simulator.get_live_evaluation_metrics()
+    return live_eval_tracker.get_snapshot()
+
+
+@router.post("/metrics/live/evaluate")
+async def evaluate_live_flow(payload: Dict[str, Any] = Body(...)):
+    """
+    Processes a single flow through the preserved SVC pipeline.
+    - If `actual_label` is provided: compares actual vs predicted, updates live accuracy/error
+      counters, and broadcasts LIVE_EVAL_UPDATE / LIVE_MISCLASSIFICATION over WebSocket.
+    - If `actual_label` is omitted/empty: treats as ordinary unlabelled live traffic and tracks
+      attacks separately without ever counting it as a model error.
+    """
+    features = payload.get("features")
+    if not isinstance(features, dict) or not features:
+        raise HTTPException(status_code=400, detail="Request body must include non-empty 'features' dict.")
+
+    actual_label = payload.get("actual_label")
+    src_ip = payload.get("source_ip")
+    dst_ip = payload.get("destination_ip")
+
+    predictor = predict.get_predictor()
+    result = predictor.predict_single_flow(
+        features,
+        source_ip=src_ip,
+        destination_ip=dst_ip,
+        log_to_db=True,
+    )
+
+    if actual_label is not None and str(actual_label).strip() != "":
+        outcome = live_eval_tracker.record_labelled_flow(
+            actual_label=str(actual_label).strip(),
+            predicted_label=str(result.get("prediction", "Unknown")),
+            confidence=float(result.get("confidence", 0.0)),
+            source_ip=src_ip,
+            destination_ip=dst_ip,
+            source="live_labelled_api",
+        )
+        await ws_manager.broadcast_event("LIVE_EVAL_UPDATE", outcome["snapshot"])
+        if outcome["is_error"] and outcome["error_record"]:
+            await ws_manager.broadcast_event("LIVE_MISCLASSIFICATION", outcome["error_record"])
+        return {
+            "labelled": True,
+            "prediction": result,
+            "is_error": outcome["is_error"],
+            "error_record": outcome["error_record"],
+            "live_metrics": outcome["snapshot"],
+        }
+
+    snapshot = live_eval_tracker.record_unlabelled_flow(
+        predicted_label=str(result.get("prediction", "Unknown")),
+        status=str(result.get("status", "SAFE")),
+    )
+    await ws_manager.broadcast_event("LIVE_EVAL_UPDATE", snapshot)
+    return {
+        "labelled": False,
+        "prediction": result,
+        "is_error": False,
+        "live_metrics": snapshot,
+    }
 
 
 @router.get("/error-analysis")
