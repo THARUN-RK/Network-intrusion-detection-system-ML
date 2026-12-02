@@ -14,6 +14,7 @@ import database
 from backend.app.stream_manager import stream_broadcaster
 from backend.app import simulator
 from backend.app.live_eval_tracker import live_eval_tracker
+from backend.app.services.explainability import explain_single_flow
 from backend.app.websocket_manager import ws_manager
 import predict
 
@@ -58,6 +59,18 @@ def get_real_metrics():
 
     payload["class_metadata"] = CLASS_STATIC_METADATA
     return payload
+
+
+@router.post("/explain")
+def explain_flow_endpoint(payload: Dict[str, Any] = Body(...)):
+    """
+    Lazy-loaded local feature attribution for any single flow.
+    Returns top 5 features pushing toward the predicted class.
+    """
+    features = payload.get("features") if isinstance(payload.get("features"), dict) else payload
+    if not isinstance(features, dict) or not features:
+        raise HTTPException(status_code=400, detail="Flow feature dictionary required.")
+    return explain_single_flow(features, top_k=5)
 
 
 @router.get("/metrics/live")

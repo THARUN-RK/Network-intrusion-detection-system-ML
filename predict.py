@@ -41,7 +41,16 @@ class NIDSPredictor:
         self.metadata = {}
         self.expected_features: List[str] = []
         self.classes: List[str] = []
+        self._isolation_forest = None
         self._load_artifacts()
+
+    def _get_isolation_forest(self):
+        """Lazy-loads BENIGN-trained IsolationForest for zero-day anomaly corroboration."""
+        if self._isolation_forest is None:
+            iso_path = config.MODELS_DIR / "isolation_forest.pkl"
+            if iso_path.exists():
+                self._isolation_forest = joblib.load(iso_path)
+        return self._isolation_forest
 
     def _load_artifacts(self) -> None:
         """Loads serialized model pipeline and metadata."""
@@ -119,13 +128,22 @@ class NIDSPredictor:
             confidence = 100.0
             max_confidence = 100.0
             
-        # Unknown Traffic Rejection (Zero-day defense): reject ANY prediction below threshold
+        # Unknown Traffic Rejection (Zero-day defense): low SVM confidence + BENIGN IsolationForest
         is_anomaly = False
+        zero_day_flag = None
         if max_confidence < ANOMALY_CONFIDENCE_THRESHOLD:
             is_anomaly = True
             predicted_class = "ANOMALY (Unknown Threat)"
             security_status = "ATTACK"
             confidence = max_confidence
+            iso = self._get_isolation_forest()
+            if iso is not None and hasattr(self.pipeline, "named_steps") and "preprocessor" in self.pipeline.named_steps:
+                try:
+                    X_scaled = self.pipeline.named_steps["preprocessor"].transform(df_aligned)
+                    if int(iso.predict(X_scaled)[0]) == -1:
+                        zero_day_flag = "Unknown / Possible novel attack"
+                except Exception:
+                    pass
         else:
             security_status = "BENIGN" if predicted_class == "BENIGN" else "ATTACK"
             
@@ -140,6 +158,7 @@ class NIDSPredictor:
             "confidence": confidence,
             "severity": sev,
             "is_anomaly": is_anomaly,
+            "zero_day_flag": zero_day_flag,
             "source_ip": src_ip,
             "destination_ip": dst_ip,
             "protocol": proto,

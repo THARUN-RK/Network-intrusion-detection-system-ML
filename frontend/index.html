@@ -1657,10 +1657,11 @@
                                         <th>Predicted probability (Platt-scaled)</th>
                                         <th>Severity</th>
                                         <th>Status</th>
+                                        <th>Explain</th>
                                     </tr>
                                 </thead>
                                 <tbody id="analyzer-flows-tbody">
-                                    <tr><td colspan="9" style="text-align:center; color:var(--text-muted); padding: 18px;">No flows loaded yet.</td></tr>
+                                    <tr><td colspan="10" style="text-align:center; color:var(--text-muted); padding: 18px;">No flows loaded yet.</td></tr>
                                 </tbody>
                             </table>
                         </div>
@@ -1766,6 +1767,13 @@
                             TOP-3 CLASS PROBABILITIES:
                         </div>
                         <div id="prob-container" style="display:flex; flex-direction:column; gap:6px;"></div>
+                    </div>
+
+                    <div id="res-explain-box" style="display:none; margin-top:14px; border-top:1px solid rgba(51, 65, 85, 0.4); padding-top:10px;">
+                        <div style="font-size:0.75rem; font-weight:700; color:#38bdf8; margin-bottom:8px;">
+                            🔍 TOP 5 FEATURES PUSHING TOWARD PREDICTED CLASS:
+                        </div>
+                        <div id="res-explain-container" class="mono" style="display:flex; flex-direction:column; gap:5px; font-size:0.76rem;"></div>
                     </div>
                 </div>
             </div>
@@ -1953,13 +1961,15 @@
                                 <th>Precision</th>
                                 <th>Recall</th>
                                 <th>F1-Score</th>
+                                <th>ROC-AUC</th>
+                                <th>PR-AUC</th>
                                 <th>Support</th>
                                 <th>Severity</th>
                             </tr>
                         </thead>
                         <tbody id="eval-per-class-tbody">
                             <tr>
-                                <td colspan="7" style="text-align:center; color:#94a3b8;">Loading per-class metrics...</td>
+                                <td colspan="9" style="text-align:center; color:#94a3b8;">Loading per-class metrics...</td>
                             </tr>
                         </tbody>
                     </table>
@@ -1968,14 +1978,88 @@
 
             <!-- Confusion Matrix Heatmap (hydrated from /api/metrics) -->
             <div class="card">
-                <div class="card-header">
+                <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                     <div class="card-title-group">
                         <div class="card-title">🧩 Confusion Matrix Heatmap (Actual vs. Predicted)</div>
                         <div class="card-explanation">Rows represent true held-out test labels; columns represent model predictions.</div>
                     </div>
+                    <div style="display:flex; gap:6px;">
+                        <button type="button" id="cm-btn-raw" class="btn btn-primary" onclick="toggleConfusionMatrixMode(false)" style="padding:5px 10px; font-size:0.76rem;">Raw Counts</button>
+                        <button type="button" id="cm-btn-norm" class="btn btn-outline" onclick="toggleConfusionMatrixMode(true)" style="padding:5px 10px; font-size:0.76rem;">Normalized %</button>
+                    </div>
                 </div>
                 <div id="eval-confusion-matrix" class="table-responsive" style="overflow-x:auto;">
                     <div style="padding:16px; text-align:center; color:#94a3b8;">Loading confusion matrix...</div>
+                </div>
+            </div>
+
+            <!-- Phase 2: Model Comparison, Class Imbalance, CV, Calibration & Data Quality -->
+            <div class="card" id="phase2-eval-card">
+                <div class="card-header">
+                    <div class="card-title-group">
+                        <div class="card-title">⚖️ Model Comparison, Class Imbalance, Cross-Validation &amp; Calibration</div>
+                        <div class="card-explanation">Evaluated on identical stratified CIC-IDS2017 train/test splits with real runtime latency &amp; model size.</div>
+                    </div>
+                </div>
+
+                <!-- CV & Calibration Summary Strip -->
+                <div class="metrics-grid" style="margin-bottom:16px;">
+                    <div class="metric-card">
+                        <div class="metric-title">Stratified 3-Fold CV Accuracy</div>
+                        <div class="metric-value mono" id="p2-cv-acc" style="color:#38bdf8; font-size:1.25rem;">--</div>
+                        <div class="metric-sub">Training split mean ± std</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-title">Stratified 3-Fold CV Macro-F1</div>
+                        <div class="metric-value mono" id="p2-cv-f1" style="color:#34d399; font-size:1.25rem;">--</div>
+                        <div class="metric-sub">Training split mean ± std</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-title">Brier Score (Baseline vs Calibrated)</div>
+                        <div class="metric-value mono" id="p2-brier" style="color:#a78bfa; font-size:1.1rem;">--</div>
+                        <div class="metric-sub">Attack probability calibration</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-title">Zero-Day Anomaly Layer</div>
+                        <div class="metric-value mono" style="color:#f59e0b; font-size:1.1rem;">IsolationForest</div>
+                        <div class="metric-sub">Trained on BENIGN flows only</div>
+                    </div>
+                </div>
+
+                <!-- Model Comparison Table -->
+                <div style="margin-bottom:18px;">
+                    <div class="card-title" style="font-size:0.95rem; margin-bottom:8px;">🏆 Multi-Model Benchmark Comparison (Same Split &amp; 71 Features)</div>
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Model</th>
+                                    <th>Accuracy</th>
+                                    <th>Macro-F1</th>
+                                    <th>Macro Precision</th>
+                                    <th>Macro Recall</th>
+                                    <th>Latency (Mean / p95)</th>
+                                    <th>Size (KB)</th>
+                                    <th>Trade-off</th>
+                                </tr>
+                            </thead>
+                            <tbody id="p2-comparison-tbody">
+                                <tr><td colspan="8" style="text-align:center; color:#94a3b8;">Loading comparison...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Class Imbalance & Data Quality -->
+                <div class="charts-grid">
+                    <div class="card" style="margin-bottom:0; background:rgba(15,23,42,0.4);">
+                        <div class="card-title" style="font-size:0.95rem; margin-bottom:8px;">📊 Class Imbalance Study (Macro-F1 &amp; Rare Classes)</div>
+                        <div id="p2-imbalance-box" class="mono" style="font-size:0.8rem; line-height:1.65;">Loading...</div>
+                    </div>
+                    <div class="card" style="margin-bottom:0; background:rgba(15,23,42,0.4);">
+                        <div class="card-title" style="font-size:0.95rem; margin-bottom:8px;">🧹 CIC-IDS2017 Data Quality &amp; Cleaning Audit</div>
+                        <div id="p2-quality-box" style="font-size:0.82rem; line-height:1.55; color:#cbd5e1;">Loading...</div>
+                    </div>
                 </div>
             </div>
 
@@ -3330,13 +3414,14 @@
             document.getElementById('analyzer-avg-confidence').innerText = `${(data.average_confidence || 0).toFixed(1)}%`;
 
             // Flow table
+            window._analyzerFlowRecords = data.flow_records || [];
             const tbody = document.getElementById('analyzer-flows-tbody');
             if (!data.flow_records || data.flow_records.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; color:var(--text-muted); padding: 18px;">No individual records available.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; color:var(--text-muted); padding: 18px;">No individual records available.</td></tr>`;
                 return;
             }
 
-            tbody.innerHTML = data.flow_records.map(f => {
+            tbody.innerHTML = data.flow_records.map((f, idx) => {
                 const isBenign = f.predicted_class === 'BENIGN';
                 const rowClass = isBenign ? '' : 'style="background: rgba(244, 63, 94, 0.04);"';
                 const clsBadge = isBenign 
@@ -3363,9 +3448,46 @@
                         </td>
                         <td><span class="badge badge-${f.severity}">${f.severity}</span></td>
                         <td><span style="font-size:0.75rem; font-weight:700; color:${isBenign ? '#10b981' : '#fb7185'};">${f.security_status}</span></td>
+                        <td><button type="button" class="btn btn-outline" onclick="toggleAnalyzerExplain(${idx})" style="padding:3px 8px; font-size:0.72rem;">Explain</button></td>
+                    </tr>
+                    <tr id="analyzer-explain-row-${idx}" style="display:none; background:rgba(15,23,42,0.7);">
+                        <td colspan="10" id="analyzer-explain-cell-${idx}" class="mono" style="padding:10px 14px; font-size:0.76rem; color:#cbd5e1;">Loading feature attribution...</td>
                     </tr>
                 `;
             }).join('');
+        }
+
+        async function toggleAnalyzerExplain(idx) {
+            const row = document.getElementById(`analyzer-explain-row-${idx}`);
+            const cell = document.getElementById(`analyzer-explain-cell-${idx}`);
+            if (!row || !cell) return;
+            if (row.style.display === 'table-row') {
+                row.style.display = 'none';
+                return;
+            }
+            row.style.display = 'table-row';
+            const f = (window._analyzerFlowRecords || [])[idx];
+            if (!f) return;
+            try {
+                const featPayload = {
+                    "Destination Port": f.destination_port || 80,
+                    "Flow Duration": (f.flow_duration || 0) * 1000000.0,
+                    ...(f.features || {})
+                };
+                const res = await fetch('/api/explain', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ features: featPayload })
+                });
+                if (!res.ok) { cell.innerText = 'Explanation unavailable.'; return; }
+                const exp = await res.json();
+                cell.innerHTML = `<strong>Top 5 Features (${escapeHtml(exp.predicted_class)}):</strong> ` +
+                    (exp.top_features || []).map(t =>
+                        `<span style="display:inline-block; margin:2px 8px 2px 0; padding:2px 6px; border-radius:4px; background:rgba(56,189,248,0.12); color:#e2e8f0;">${escapeHtml(t.feature)}=${t.value} (${t.contribution >= 0 ? '+' : ''}${(t.contribution * 100).toFixed(2)}%)</span>`
+                    ).join('');
+            } catch (e) {
+                cell.innerText = 'Error loading explanation.';
+            }
         }
 
         async function classifyFlow() {
@@ -3428,6 +3550,37 @@
 
                     loadStats();
                     loadAlerts();
+
+                    // Fetch lazy-loaded Top 5 feature attributions
+                    const explainBox = document.getElementById('res-explain-box');
+                    const explainCont = document.getElementById('res-explain-container');
+                    if (explainBox && explainCont) {
+                        explainBox.style.display = 'block';
+                        explainCont.innerHTML = '<span style="color:#94a3b8;">Computing feature attributions...</span>';
+                        fetch('/api/explain', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                features: {
+                                    "Destination Port": payload.destination_port,
+                                    "Flow Duration": payload.flow_duration,
+                                    "Total Fwd Packets": payload.total_fwd_packets,
+                                    "Total Backward Packets": payload.total_backward_packets,
+                                    "Flow Bytes/s": payload.flow_bytes_s
+                                }
+                            })
+                        }).then(r => r.ok ? r.json() : null).then(exp => {
+                            if (!exp || !exp.top_features) {
+                                explainCont.innerHTML = '<span style="color:#94a3b8;">Attribution unavailable.</span>';
+                                return;
+                            }
+                            explainCont.innerHTML = exp.top_features.map(t =>
+                                `<div style="display:flex; justify-content:space-between; gap:8px; padding:3px 6px; background:rgba(15,23,42,0.5); border-radius:4px;"><span>${escapeHtml(t.feature)} = ${t.value}</span><span style="color:${t.contribution >= 0 ? '#34d399' : '#f87171'};">${t.contribution >= 0 ? '+' : ''}${(t.contribution * 100).toFixed(2)}%</span></div>`
+                            ).join('');
+                        }).catch(() => {
+                            explainCont.innerHTML = '<span style="color:#94a3b8;">Attribution unavailable.</span>';
+                        });
+                    }
                 } else {
                     document.getElementById('res-category').innerText = "Inference Failed";
                 }
@@ -3803,6 +3956,8 @@
                         const lowSupportBadge = row.support < 30
                             ? '<span class="badge badge-MEDIUM" style="margin-left:8px;">low sample size</span>'
                             : '';
+                        const rocVal = typeof row.roc_auc === 'number' ? row.roc_auc.toFixed(4) : '--';
+                        const prVal = typeof row.pr_auc === 'number' ? row.pr_auc.toFixed(4) : '--';
                         return `
                             <tr>
                                 <td><strong>${escapeHtml(row.name)}</strong>${lowSupportBadge}</td>
@@ -3810,6 +3965,8 @@
                                 <td class="mono">${row.precision.toFixed(4)}</td>
                                 <td class="mono">${row.recall.toFixed(4)}</td>
                                 <td class="mono" style="color:#34d399;">${row.f1.toFixed(4)}</td>
+                                <td class="mono">${rocVal}</td>
+                                <td class="mono">${prVal}</td>
                                 <td class="mono">${row.support}</td>
                                 <td><span class="badge badge-${escapeHtml(meta.severity)}">${escapeHtml(meta.severity)}</span></td>
                             </tr>
@@ -3817,11 +3974,77 @@
                     }).join('');
                 }
 
+                window._lastEvalMetrics = d;
+                window._cmNormalizedMode = false;
                 renderConfusionMatrixHeatmap(d.classes, d.confusion_matrix);
+
+                // Phase 2 CV & Calibration
+                const cv = d.cv_summary || {};
+                const cal = d.calibration || {};
+                const cvAccEl = document.getElementById('p2-cv-acc');
+                const cvF1El = document.getElementById('p2-cv-f1');
+                const brierEl = document.getElementById('p2-brier');
+                if (cvAccEl && typeof cv.accuracy_mean === 'number') {
+                    cvAccEl.innerText = `${(cv.accuracy_mean * 100).toFixed(2)}% ± ${(cv.accuracy_std * 100).toFixed(2)}%`;
+                }
+                if (cvF1El && typeof cv.macro_f1_mean === 'number') {
+                    cvF1El.innerText = `${(cv.macro_f1_mean * 100).toFixed(2)}% ± ${(cv.macro_f1_std * 100).toFixed(2)}%`;
+                }
+                if (brierEl && typeof cal.brier_score_baseline_attack === 'number') {
+                    brierEl.innerText = `${cal.brier_score_baseline_attack} vs ${cal.brier_score_calibrated_attack}`;
+                }
+
+                // Model Comparison Table
+                const compTbody = document.getElementById('p2-comparison-tbody');
+                if (compTbody && Array.isArray(d.model_comparison)) {
+                    compTbody.innerHTML = d.model_comparison.map(m => `
+                        <tr>
+                            <td><strong>${escapeHtml(m.model)}</strong></td>
+                            <td class="mono">${(m.accuracy * 100).toFixed(2)}%</td>
+                            <td class="mono" style="color:#34d399;">${(m.macro_f1 * 100).toFixed(2)}%</td>
+                            <td class="mono">${(m.macro_precision * 100).toFixed(2)}%</td>
+                            <td class="mono">${(m.macro_recall * 100).toFixed(2)}%</td>
+                            <td class="mono">${m.latency_ms_mean.toFixed(3)} / ${m.latency_ms_p95.toFixed(3)} ms</td>
+                            <td class="mono">${m.model_size_kb.toFixed(1)} KB</td>
+                            <td style="font-size:0.78rem; color:#94a3b8;">${escapeHtml(m.notes || '')}</td>
+                        </tr>
+                    `).join('');
+                }
+
+                // Imbalance Study
+                const imbBox = document.getElementById('p2-imbalance-box');
+                if (imbBox && Array.isArray(d.imbalance_comparison)) {
+                    imbBox.innerHTML = d.imbalance_comparison.map(r => {
+                        const f = r.focus_f1 || {};
+                        return `<div style="margin-bottom:6px;"><strong>${escapeHtml(r.strategy)}:</strong> Macro-F1=${(r.macro_f1 * 100).toFixed(2)}% | Bot=${f['Bot'] ?? '--'}, SSH=${f['SSH-Patator'] ?? '--'}, Web=${f['Web Attack'] ?? '--'}</div>`;
+                    }).join('');
+                }
+
+                // Data Quality Audit
+                const qBox = document.getElementById('p2-quality-box');
+                if (qBox && d.data_quality) {
+                    const cl = d.data_quality.cleaning_applied || {};
+                    const issues = (d.data_quality.known_cicids2017_issues || []).map(i => `<li>${escapeHtml(i)}</li>`).join('');
+                    qBox.innerHTML = `<ul style="margin:0 0 8px 16px;">${issues}</ul><div class="mono" style="font-size:0.76rem; color:#38bdf8;">Raw=${cl.raw_rows} | Inf/NaN dropped=${cl.inf_nan_rows_dropped} | Duplicates dropped=${cl.feature_duplicates_dropped} | Clean=${cl.clean_rows}</div>`;
+                }
             } catch (e) {
                 console.warn("Failed to load /api/metrics:", e);
                 renderMetricsUnavailable('Fetch error');
             }
+        }
+
+        function toggleConfusionMatrixMode(useNorm) {
+            const d = window._lastEvalMetrics;
+            if (!d) return;
+            window._cmNormalizedMode = useNorm;
+            const rawBtn = document.getElementById('cm-btn-raw');
+            const normBtn = document.getElementById('cm-btn-norm');
+            if (rawBtn) rawBtn.className = useNorm ? 'btn btn-outline' : 'btn btn-primary';
+            if (normBtn) normBtn.className = useNorm ? 'btn btn-primary' : 'btn btn-outline';
+            const mat = (useNorm && Array.isArray(d.confusion_matrix_normalized))
+                ? d.confusion_matrix_normalized.map(row => row.map(v => Number((v * 100).toFixed(1))))
+                : d.confusion_matrix;
+            renderConfusionMatrixHeatmap(d.classes, mat);
         }
 
         let _errorAnalysisData = null;

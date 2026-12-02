@@ -69,70 +69,90 @@
       "precision": 0.9979452054794521,
       "recall": 0.9713333333333334,
       "f1": 0.9844594594594595,
-      "support": 1500
+      "support": 1500,
+      "roc_auc": 0.9994,
+      "pr_auc": 0.9995
     },
     {
       "name": "Bot",
       "precision": 0.8263888888888888,
       "recall": 0.9916666666666667,
       "f1": 0.9015151515151515,
-      "support": 120
+      "support": 120,
+      "roc_auc": 0.9994,
+      "pr_auc": 0.9871
     },
     {
       "name": "DDoS",
       "precision": 1.0,
       "recall": 1.0,
       "f1": 1.0,
-      "support": 360
+      "support": 360,
+      "roc_auc": 1.0,
+      "pr_auc": 1.0
     },
     {
       "name": "DoS",
       "precision": 1.0,
       "recall": 1.0,
       "f1": 1.0,
-      "support": 360
+      "support": 360,
+      "roc_auc": 1.0,
+      "pr_auc": 1.0
     },
     {
       "name": "FTP-Patator",
       "precision": 0.967741935483871,
       "recall": 1.0,
       "f1": 0.9836065573770492,
-      "support": 90
+      "support": 90,
+      "roc_auc": 0.9996,
+      "pr_auc": 0.9752
     },
     {
       "name": "Heartbleed",
       "precision": 1.0,
       "recall": 1.0,
       "f1": 1.0,
-      "support": 30
+      "support": 30,
+      "roc_auc": 1.0,
+      "pr_auc": 1.0
     },
     {
       "name": "Infiltration",
       "precision": 1.0,
       "recall": 1.0,
       "f1": 1.0,
-      "support": 60
+      "support": 60,
+      "roc_auc": 1.0,
+      "pr_auc": 1.0
     },
     {
       "name": "PortScan",
       "precision": 1.0,
       "recall": 1.0,
       "f1": 1.0,
-      "support": 300
+      "support": 300,
+      "roc_auc": 1.0,
+      "pr_auc": 1.0
     },
     {
       "name": "SSH-Patator",
       "precision": 0.978021978021978,
       "recall": 0.9888888888888889,
       "f1": 0.9834254143646409,
-      "support": 90
+      "support": 90,
+      "roc_auc": 1.0,
+      "pr_auc": 0.9999
     },
     {
       "name": "Web Attack",
       "precision": 0.8529411764705882,
       "recall": 0.9666666666666667,
       "f1": 0.90625,
-      "support": 90
+      "support": 90,
+      "roc_auc": 0.9989,
+      "pr_auc": 0.9814
     }
   ],
   "confusion_matrix": [
@@ -260,5 +280,284 @@
   "latency_ms": {
     "mean": 0.8918,
     "p95": 1.8007
+  },
+  "confusion_matrix_normalized": [
+    [
+      0.9713,
+      0.0167,
+      0.0,
+      0.0,
+      0.002,
+      0.0,
+      0.0,
+      0.0,
+      0.0007,
+      0.0093
+    ],
+    [
+      0.0083,
+      0.9917,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.9889,
+      0.0111
+    ],
+    [
+      0.0222,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0111,
+      0.9667
+    ]
+  ],
+  "class_distribution": {
+    "BENIGN": 7500,
+    "DoS": 1800,
+    "DDoS": 1800,
+    "PortScan": 1500,
+    "Bot": 600,
+    "Web Attack": 450,
+    "FTP-Patator": 450,
+    "SSH-Patator": 450,
+    "Infiltration": 300,
+    "Heartbleed": 150
+  },
+  "data_quality": {
+    "known_cicids2017_issues": [
+      "Flow ID / IPs / Timestamp columns can cause topological data leakage if included",
+      "Infinite (inf/-inf) values in Flow Bytes/s and Flow Packets/s",
+      "Duplicate feature rows across benign and attack captures",
+      "Inconsistent label whitespace and encoding (e.g. 'Web Attack \u2013 XSS', 'Infilteration')"
+    ],
+    "cleaning_applied": {
+      "raw_rows": 15000,
+      "inf_nan_rows_dropped": 0,
+      "inf_nan_rows_found": 0,
+      "exact_row_label_duplicates_found": 0,
+      "feature_duplicates_dropped": 0,
+      "conflicting_label_duplicates": 0,
+      "clean_rows": 15000
+    }
+  },
+  "cv_summary": {
+    "n_splits": 3,
+    "accuracy_mean": 0.9817,
+    "accuracy_std": 0.0009,
+    "macro_f1_mean": 0.9723,
+    "macro_f1_std": 0.0016
+  },
+  "imbalance_comparison": [
+    {
+      "strategy": "Unweighted SVC",
+      "macro_f1": 0.9841,
+      "focus_f1": {
+        "Bot": 0.9456,
+        "SSH-Patator": 0.9945,
+        "Web Attack": 0.9257
+      }
+    },
+    {
+      "strategy": "SVC (class_weight='balanced')",
+      "macro_f1": 0.9759,
+      "focus_f1": {
+        "Bot": 0.9015,
+        "SSH-Patator": 0.9834,
+        "Web Attack": 0.9062
+      }
+    },
+    {
+      "strategy": "SMOTE + SVC (train split only)",
+      "macro_f1": 0.9817,
+      "focus_f1": {
+        "Bot": 0.9393,
+        "SSH-Patator": 0.9889,
+        "Web Attack": 0.9101
+      }
+    }
+  ],
+  "model_comparison": [
+    {
+      "model": "SVC (RBF Baseline)",
+      "accuracy": 0.984,
+      "macro_f1": 0.9759,
+      "macro_precision": 0.9623,
+      "macro_recall": 0.9919,
+      "latency_ms_mean": 0.7704,
+      "latency_ms_p95": 1.3429,
+      "model_size_kb": 361.27,
+      "notes": "Baseline engine; compact & smooth RBF margins"
+    },
+    {
+      "model": "Random Forest (100 trees)",
+      "accuracy": 0.9943,
+      "macro_f1": 0.9916,
+      "macro_precision": 0.9889,
+      "macro_recall": 0.9945,
+      "latency_ms_mean": 25.804,
+      "latency_ms_p95": 28.1136,
+      "model_size_kb": 425.41,
+      "notes": "High accuracy on tabular splits; larger memory footprint"
+    },
+    {
+      "model": "XGBoost",
+      "accuracy": 0.9977,
+      "macro_f1": 0.9961,
+      "macro_precision": 0.9967,
+      "macro_recall": 0.9956,
+      "latency_ms_mean": 1.7696,
+      "latency_ms_p95": 3.0398,
+      "model_size_kb": 183.88,
+      "notes": "Strong boosted trees; requires label encoder & extra dependency"
+    },
+    {
+      "model": "MLP Neural Net (64,32)",
+      "accuracy": 0.9923,
+      "macro_f1": 0.9861,
+      "macro_precision": 0.9876,
+      "macro_recall": 0.985,
+      "latency_ms_mean": 0.6604,
+      "latency_ms_p95": 1.2899,
+      "model_size_kb": 164.73,
+      "notes": "Fast inference; sensitive to rare class counts without oversampling"
+    }
+  ],
+  "calibration": {
+    "brier_score_baseline_attack": 0.00689,
+    "brier_score_calibrated_attack": 0.01258,
+    "reliability_bins": [
+      {
+        "mean_predicted_prob": 0.0033,
+        "fraction_of_positives": 0.0014
+      },
+      {
+        "mean_predicted_prob": 0.1391,
+        "fraction_of_positives": 0.1
+      },
+      {
+        "mean_predicted_prob": 0.2336,
+        "fraction_of_positives": 0.2222
+      },
+      {
+        "mean_predicted_prob": 0.3461,
+        "fraction_of_positives": 0.3333
+      },
+      {
+        "mean_predicted_prob": 0.4411,
+        "fraction_of_positives": 0.2857
+      },
+      {
+        "mean_predicted_prob": 0.5556,
+        "fraction_of_positives": 0.625
+      },
+      {
+        "mean_predicted_prob": 0.6645,
+        "fraction_of_positives": 0.5
+      },
+      {
+        "mean_predicted_prob": 0.7432,
+        "fraction_of_positives": 0.7778
+      },
+      {
+        "mean_predicted_prob": 0.8471,
+        "fraction_of_positives": 0.9615
+      },
+      {
+        "mean_predicted_prob": 0.9962,
+        "fraction_of_positives": 0.9966
+      }
+    ]
   }
 }
