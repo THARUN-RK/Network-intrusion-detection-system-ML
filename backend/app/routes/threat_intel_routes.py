@@ -10,9 +10,10 @@ Provides endpoints for:
 
 import logging
 from typing import Optional, Dict, Any, List
-from fastapi import APIRouter, Body, HTTPException, Query, Response, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Response, status
 
 import database
+from backend.app.security import enforce_rate_limit, verify_optional_api_key
 from backend.app.schemas import (
     IPThreatLookupRequest,
     IPThreatLookupResponse,
@@ -344,6 +345,7 @@ def get_observed_ips_endpoint():
     "/fused",
     summary="Fused Risk Engine (Engine A + Engine B)",
     description="Combines Engine A (observed ML flow behavior) and Engine B (VirusTotal + AbuseIPDB) into a single 0-100 risk verdict.",
+    dependencies=[Depends(verify_optional_api_key), Depends(enforce_rate_limit)],
 )
 async def fused_ip_risk_verdict(payload: Dict[str, Any] = Body(...)):
     ip_addr = str(payload.get("ip_address", "")).strip()

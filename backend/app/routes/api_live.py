@@ -7,13 +7,14 @@ import asyncio
 import logging
 from typing import Dict, Any, List, Optional
 from pathlib import Path
-from fastapi import APIRouter, Request, Query, HTTPException, Body, UploadFile, File
+from fastapi import APIRouter, Request, Query, HTTPException, Body, UploadFile, File, Depends
 from fastapi.responses import StreamingResponse, FileResponse, Response
 
 import database
 from backend.app.stream_manager import stream_broadcaster
 from backend.app import simulator
 from backend.app.live_eval_tracker import live_eval_tracker
+from backend.app.security import enforce_rate_limit, verify_optional_api_key
 from backend.app.services.explainability import explain_single_flow
 from backend.app.websocket_manager import ws_manager
 import predict
@@ -78,7 +79,7 @@ MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 MAX_UPLOAD_ROWS = 500
 
 
-@router.post("/analyze/upload")
+@router.post("/analyze/upload", dependencies=[Depends(verify_optional_api_key), Depends(enforce_rate_limit)])
 async def analyze_uploaded_csv(file: UploadFile = File(...)):
     """
     Accepts a CICFlowMeter-style CSV upload (capped at 5 MB and 500 rows for 512 MB RAM safety),

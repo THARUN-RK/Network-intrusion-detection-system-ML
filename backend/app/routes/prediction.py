@@ -14,12 +14,13 @@ from backend.app.schemas import (
 )
 from backend.app.services.model_service import get_model_service, ModelService
 from backend.app.live_eval_tracker import live_eval_tracker
+from backend.app.security import enforce_rate_limit, verify_optional_api_key
 from backend.app.websocket_manager import ws_manager
 
 router = APIRouter(tags=["Prediction"])
 
 
-@router.post("/predict", response_model=PredictionResponse)
+@router.post("/predict", response_model=PredictionResponse, dependencies=[Depends(verify_optional_api_key), Depends(enforce_rate_limit)])
 def predict_single(flow: FlowFeatures, service: ModelService = Depends(get_model_service)):
     """Classifies a single network flow record using the trained SVM model."""
     try:
@@ -51,7 +52,7 @@ def predict_single(flow: FlowFeatures, service: ModelService = Depends(get_model
         raise HTTPException(status_code=500, detail=f"Prediction error: {str(e)}")
 
 
-@router.post("/predict/batch", response_model=BatchPredictionResponse)
+@router.post("/predict/batch", response_model=BatchPredictionResponse, dependencies=[Depends(verify_optional_api_key), Depends(enforce_rate_limit)])
 def predict_batch(request: BatchPredictionRequest, service: ModelService = Depends(get_model_service)):
     """Classifies a batch of network flow records."""
     try:

@@ -80,6 +80,7 @@ class HealthResponse(BaseModel):
     status: str
     model_loaded: bool
     version: str
+    model_version: str = "svm-rbf-cicids2017-v2.1"
     simulator_running: bool = False
     last_tick_at: Optional[str] = None
     flows_generated: int = 0

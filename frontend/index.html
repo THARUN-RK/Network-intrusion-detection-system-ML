@@ -1075,6 +1075,12 @@
         </button>
     </nav>
 
+    <!-- Cold-Start Warm-up Banner (hidden automatically once /health responds) -->
+    <div id="cold-start-banner" style="margin:10px auto 0; max-width:1400px; padding:10px 18px; border-radius:8px; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.35); color:#fbbf24; font-size:0.84rem; display:flex; align-items:center; justify-content:space-between;">
+        <span>⏳ Waking up server and loading SVM model... (Render free-tier cold starts take ~20–40s)</span>
+        <span class="mono" style="font-size:0.75rem;">Connecting...</span>
+    </div>
+
     <!-- Main Container -->
     <main>
 
@@ -2545,6 +2551,10 @@
                     <div class="step-item">
                         <div class="step-name">Threat Intelligence Cache</div>
                         <div class="step-caption">In-memory LRU threat cache with 24-hour TTL preventing API quota exhaustion.</div>
+                    </div>
+                    <div class="step-item">
+                        <div class="step-name">Model Version</div>
+                        <div class="step-caption mono" id="sys-model-version">Loading from /health...</div>
                     </div>
                 </div>
             </div>
@@ -4038,6 +4048,10 @@
                 const res = await fetch('/health');
                 if (!res.ok) return;
                 const d = await res.json();
+                const csBanner = document.getElementById('cold-start-banner');
+                if (csBanner) csBanner.style.display = 'none';
+                const sysVer = document.getElementById('sys-model-version');
+                if (sysVer && d.model_version) sysVer.innerText = `${d.model_version} (API v${d.version})`;
                 const badge = document.getElementById('sim-badge');
                 if (!badge) return;
 

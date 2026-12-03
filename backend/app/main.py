@@ -38,10 +38,16 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# CORS configuration
+# CORS configuration (restricted to configured origins)
+import os
+_default_origins = "https://network-intrusion-detection-system-ml.onrender.com,http://127.0.0.1:8000,http://localhost:8000"
+_allowed_origins = [
+    o.strip() for o in os.getenv("ALLOWED_ORIGINS", _default_origins).split(",") if o.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -99,6 +105,7 @@ def health_check():
         "status": "healthy",
         "model_loaded": predict.get_predictor().pipeline is not None,
         "version": "2.0.0",
+        "model_version": "svm-rbf-cicids2017-v2.1",
         "simulator_running": traffic_simulator.running,
         "last_tick_at": traffic_simulator.last_tick_at,
         "flows_generated": traffic_simulator.flows_generated,
