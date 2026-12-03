@@ -10,7 +10,7 @@ Provides endpoints for:
 
 import logging
 from typing import Optional, Dict, Any, List
-from fastapi import APIRouter, HTTPException, Query, Response, status
+from fastapi import APIRouter, Body, HTTPException, Query, Response, status
 
 import database
 from backend.app.schemas import (
@@ -23,6 +23,8 @@ from backend.app.schemas import (
     IPAttackAnalyzerResponse
 )
 from backend.app.services.threat_intel import analyze_ip_threat, get_threat_intel_status
+from backend.app.services.fused_risk import compute_fused_ip_verdict
+from backend.app.services.ip_validator import validate_and_classify_ip
 from backend.app.services.ip_flow_analyzer import (
     analyze_ip_network_attacks,
     get_observed_ips_list
@@ -336,3 +338,25 @@ def get_observed_ips_endpoint():
     except Exception as e:
         logger.error(f"Error fetching observed IPs: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post(
+    "/fused",
+    summary="Fused Risk Engine (Engine A + Engine B)",
+    description="Combines Engine A (observed ML flow behavior) and Engine B (VirusTotal + AbuseIPDB) into a single 0-100 risk verdict.",
+)
+async def fused_ip_risk_verdict(payload: Dict[str, Any] = Body(...)):
+    ip_addr = str(payload.get("ip_address", "")).strip()
+    if not ip_addr:
+        raise HTTPException(status_code=422, detail="ip_address is required.")
+
+    val = validate_and_classify_ip(ip_addr)
+    if not val["is_valid"]:
+        raise HTTPException(status_code=422, detail=val.get("error", "Invalid IP address."))
+
+    return await compute_fused_ip_verdict(
+        ip_address=ip_addr,
+        weight_engine_a=float(payload.get("weight_engine_a", 0.45)),
+        weight_abuseipdb=float(payload.get("weight_abuseipdb", 0.30)),
+        weight_virustotal=float(payload.get("weight_virustotal", 0.25)),
+    )

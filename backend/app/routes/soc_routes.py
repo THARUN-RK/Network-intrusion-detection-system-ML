@@ -101,12 +101,21 @@ def toggle_ip_blocking(request: IPBlockRequest):
 # ==============================================================================
 
 @router.patch("/alerts/{alert_id}/status")
-def set_alert_status(alert_id: int, status: str = Query(..., pattern="^(NEW|INVESTIGATING|RESOLVED|FALSE_POSITIVE)$")):
-    """Updates the triage status of an individual security alert."""
-    success = database.update_alert_status(alert_id=alert_id, new_status=status)
+def set_alert_status(
+    alert_id: int,
+    status: str = Query(..., pattern="^(NEW|INVESTIGATING|RESOLVED|FALSE_POSITIVE)$"),
+    analyst_note: Optional[str] = Query(default=None, max_length=1000),
+):
+    """Updates the triage status and optional analyst note of an individual security alert."""
+    success = database.update_alert_status(alert_id=alert_id, new_status=status, analyst_note=analyst_note)
     if not success:
         raise HTTPException(status_code=404, detail="Alert not found")
-    return {"message": f"Alert {alert_id} status updated to {status}", "alert_id": alert_id, "status": status}
+    return {
+        "message": f"Alert {alert_id} status updated to {status}",
+        "alert_id": alert_id,
+        "status": status,
+        "analyst_note": analyst_note or "",
+    }
 
 
 # ==============================================================================

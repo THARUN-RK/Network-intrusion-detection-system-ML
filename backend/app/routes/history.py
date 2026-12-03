@@ -38,14 +38,29 @@ def get_history(
 @router.get("/alerts")
 def get_alerts(
     limit: int = Query(default=20, ge=1, le=100),
-    since_id: Optional[int] = Query(default=None, ge=0)
+    since_id: Optional[int] = Query(default=None, ge=0),
+    severity: Optional[str] = Query(default=None),
+    attack_type: Optional[str] = Query(default=None),
+    status: Optional[str] = Query(default=None),
+    search: Optional[str] = Query(default=None),
 ):
-    """Retrieves recent security incident alerts, with optional since_id polling filter."""
+    """Retrieves recent security incident alerts, with optional filters."""
     try:
         traffic_simulator.catch_up_sync()
         limit_val = limit if isinstance(limit, int) else 20
         since_id_val = since_id if isinstance(since_id, int) else None
-        alerts = database.get_recent_alerts(limit=limit_val, since_id=since_id_val)
+        sev_val = severity if isinstance(severity, str) else None
+        att_val = attack_type if isinstance(attack_type, str) else None
+        st_val = status if isinstance(status, str) else None
+        search_val = search if isinstance(search, str) else None
+        alerts = database.get_recent_alerts(
+            limit=limit_val,
+            since_id=since_id_val,
+            severity=sev_val,
+            attack_type=att_val,
+            status=st_val,
+            search=search_val,
+        )
         return {"total_alerts": len(alerts), "alerts": alerts}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

@@ -7,8 +7,8 @@ import asyncio
 import logging
 from typing import Dict, Any, List, Optional
 from pathlib import Path
-from fastapi import APIRouter, Request, Query, HTTPException, Body
-from fastapi.responses import StreamingResponse, FileResponse
+from fastapi import APIRouter, Request, Query, HTTPException, Body, UploadFile, File
+from fastapi.responses import StreamingResponse, FileResponse, Response
 
 import database
 from backend.app.stream_manager import stream_broadcaster
@@ -71,6 +71,173 @@ def explain_flow_endpoint(payload: Dict[str, Any] = Body(...)):
     if not isinstance(features, dict) or not features:
         raise HTTPException(status_code=400, detail="Flow feature dictionary required.")
     return explain_single_flow(features, top_k=5)
+
+
+_upload_results_cache: Dict[str, str] = {}
+MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+MAX_UPLOAD_ROWS = 500
+
+
+@router.post("/analyze/upload")
+async def analyze_uploaded_csv(file: UploadFile = File(...)):
+    """
+    Accepts a CICFlowMeter-style CSV upload (capped at 5 MB and 500 rows for 512 MB RAM safety),
+    validates columns, runs batch SVM classification, and returns summary + downloadable CSV link.
+    """
+    import io
+    import uuid
+    import pandas as pd
+
+    if not file.filename or not file.filename.lower().endswith(".csv"):
+        raise HTTPException(status_code=400, detail="Please upload a valid .csv file.")
+
+    raw_bytes = await file.read(MAX_UPLOAD_BYTES + 1)
+    if len(raw_bytes) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="CSV file exceeds 5 MB limit for 512 MB cloud deployment.")
+
+    try:
+        df = pd.read_csv(io.BytesIO(raw_bytes))
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Could not parse CSV file: {exc}")
+
+    if df.empty:
+        raise HTTPException(status_code=400, detail="Uploaded CSV contains 0 rows.")
+
+    df.columns = [str(c).strip() for c in df.columns]
+    predictor = predict.get_predictor()
+    expected = set(predictor.expected_features)
+    present = set(df.columns)
+    missing_cols = sorted(expected - present)
+    extra_cols = sorted(present - expected - {"Label", "label", "Flow ID", "Source IP", "Destination IP"})
+
+    if len(missing_cols) == len(expected):
+        raise HTTPException(
+            status_code=422,
+            detail=f"No CIC-IDS2017 feature columns matched. Missing expected features such as: {', '.join(missing_cols[:5])}.",
+        )
+
+    capped = len(df) > MAX_UPLOAD_ROWS
+    df_proc = df.head(MAX_UPLOAD_ROWS).copy()
+    preds = predictor.predict_batch(df_proc, log_to_db=False)
+
+    summary: Dict[str, int] = {}
+    for p in preds:
+        cls_name = p["prediction"]
+        summary[cls_name] = summary.get(cls_name, 0) + 1
+
+    out_df = df_proc.copy()
+    out_df["predicted_class"] = [p["prediction"] for p in preds]
+    out_df["predicted_probability_pct"] = [p["confidence"] for p in preds]
+    out_df["severity"] = [database.map_severity(p["prediction"], p["confidence"], p.get("is_anomaly", False)) for p in preds]
+    out_df["status"] = [p["status"] for p in preds]
+
+    job_id = str(uuid.uuid4())[:12]
+    if len(_upload_results_cache) >= 5:
+        _upload_results_cache.pop(next(iter(_upload_results_cache)))
+    _upload_results_cache[job_id] = out_df.to_csv(index=False)
+
+    return {
+        "job_id": job_id,
+        "filename": file.filename,
+        "total_rows_uploaded": int(len(df)),
+        "rows_analyzed": int(len(df_proc)),
+        "capped_at_500": capped,
+        "missing_columns_filled_with_zero": missing_cols[:15],
+        "missing_columns_count": len(missing_cols),
+        "extra_columns_ignored": extra_cols[:15],
+        "class_summary": summary,
+        "predictions": preds[:50],
+        "download_url": f"/api/analyze/upload/download/{job_id}",
+    }
+
+
+@router.get("/analyze/upload/download/{job_id}")
+def download_uploaded_results(job_id: str):
+    """Downloads batch prediction results CSV for an uploaded flow file."""
+    csv_text = _upload_results_cache.get(job_id)
+    if csv_text is None:
+        raise HTTPException(status_code=404, detail="Upload results expired or not found.")
+    return Response(
+        content=csv_text,
+        media_type="text/csv",
+        headers={"Content-Disposition": f"attachment; filename=nids_upload_results_{job_id}.csv"},
+    )
+
+
+@router.get("/feedback/export")
+def export_analyst_feedback():
+    """Exports analyst false-positive feedback records as CSV for model retraining."""
+    import csv
+    import io
+    rows = database.get_analyst_feedback_rows(limit=1000)
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["id", "alert_id", "prediction_id", "source_ip", "destination_ip", "predicted_label", "corrected_label", "analyst_note", "created_at", "features_json"])
+    for r in rows:
+        writer.writerow([
+            r["id"], r["alert_id"], r["prediction_id"], r["source_ip"], r["destination_ip"],
+            r["predicted_label"], r["corrected_label"], r["analyst_note"], r["created_at"], r["features_json"],
+        ])
+    return Response(
+        content=buf.getvalue(),
+        media_type="text/csv",
+        headers={"Content-Disposition": "attachment; filename=analyst_false_positive_feedback.csv"},
+    )
+
+
+@router.get("/reports/incident/{ip_address}")
+async def generate_ip_incident_pdf(ip_address: str):
+    """Generates a one-click PDF Incident Report for a specific IP (fused verdict, flows, SHAP, threat intel, MITRE)."""
+    from backend.app.services.fused_risk import compute_fused_ip_verdict
+    from backend.app.services.ip_flow_analyzer import analyze_ip_network_attacks
+    from reportlab.lib.pagesizes import letter
+    from reportlab.lib import colors
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
+    from reportlab.lib.styles import getSampleStyleSheet
+    import io
+
+    fused = await compute_fused_ip_verdict(ip_address)
+    if not fused.get("validation", {}).get("is_valid"):
+        raise HTTPException(status_code=422, detail=fused.get("reason", "Invalid IP address."))
+
+    eng_a = analyze_ip_network_attacks(fused["ip_address"])
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(buf, pagesize=letter)
+    styles = getSampleStyleSheet()
+    story = [
+        Paragraph(f"NIDS SOC Incident Report — {fused['ip_address']}", styles["Title"]),
+        Spacer(1, 10),
+        Paragraph(f"<b>Fused Risk Score:</b> {fused['fused_score'] if fused['fused_score'] is not None else 'N/A'} / 100 | <b>Severity:</b> {fused['severity']}", styles["Normal"]),
+        Paragraph(f"<b>Dominant Attack:</b> {fused['dominant_attack_class']} | <b>MITRE ATT&CK:</b> {fused['mitre_attack']['technique_id']} ({fused['mitre_attack']['technique_name']})", styles["Normal"]),
+        Paragraph(f"<b>Summary Reason:</b> {fused['reason']}", styles["Normal"]),
+        Paragraph(f"<b>Recommended Action:</b> {fused['recommended_action']}", styles["Normal"]),
+        Spacer(1, 10),
+        Paragraph(f"<b>Firewall Rules (Display Only):</b><br/>{fused['firewall_commands']['iptables']}<br/>{fused['firewall_commands']['ufw']}", styles["Normal"]),
+        Spacer(1, 12),
+    ]
+
+    if eng_a.get("has_data") and eng_a.get("flow_records"):
+        story.append(Paragraph("Observed SVM Flow Sample (Top 10)", styles["Heading2"]))
+        tbl_data = [["#", "Dest Port", "Predicted Class", "MITRE", "Confidence"]]
+        for fr in eng_a["flow_records"][:10]:
+            tbl_data.append([str(fr["flow_index"]), str(fr["destination_port"]), fr["predicted_class"], fr.get("mitre_technique", "N/A"), f"{fr['confidence']}%"])
+        t = Table(tbl_data)
+        t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1e293b")), ("TEXTCOLOR", (0, 0), (-1, 0), colors.white), ("GRID", (0, 0), (-1, -1), 0.5, colors.grey)]))
+        story.append(t)
+        story.append(Spacer(1, 10))
+
+        first_fr = eng_a["flow_records"][0]
+        exp = explain_single_flow({"Destination Port": first_fr["destination_port"], "Flow Duration": first_fr["flow_duration"] * 1e6}, top_k=5)
+        story.append(Paragraph(f"Top Feature Attributions ({exp['predicted_class']})", styles["Heading2"]))
+        for tf in exp.get("top_features", []):
+            story.append(Paragraph(f"• {tf['feature']} = {tf['value']} (contribution: {tf['contribution']:+.4f})", styles["Normal"]))
+
+    doc.build(story)
+    return Response(
+        content=buf.getvalue(),
+        media_type="application/pdf",
+        headers={"Content-Disposition": f"attachment; filename=incident_report_{fused['ip_address']}.pdf"},
+    )
 
 
 @router.get("/metrics/live")

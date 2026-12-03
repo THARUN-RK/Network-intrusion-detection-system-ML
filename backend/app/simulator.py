@@ -22,6 +22,7 @@ import config
 import predict
 import preprocessing
 from backend.app.live_eval_tracker import live_eval_tracker
+from backend.app.services.fused_risk import send_critical_alert_webhook
 from backend.app.stream_manager import stream_broadcaster
 from backend.app.websocket_manager import ws_manager
 
@@ -278,7 +279,7 @@ class NetworkTrafficSimulator:
 
             # Broadcast alert if threat detected
             if result.get("status") == "ATTACK" or result.get("is_anomaly"):
-                await stream_broadcaster.broadcast("alert", {
+                alert_payload = {
                     "attack_type": result.get("prediction"),
                     "alert_level": result.get("severity"),
                     "confidence": result.get("confidence"),
@@ -286,7 +287,9 @@ class NetworkTrafficSimulator:
                     "destination_ip": dst_ip,
                     "status": "NEW",
                     "description": f"Live SOC detection: {result.get('prediction')} from {src_ip}"
-                })
+                }
+                await stream_broadcaster.broadcast("alert", alert_payload)
+                await send_critical_alert_webhook(alert_payload)
         except Exception as e:
             logger.debug(f"[Traffic Simulator] Broadcast notice: {e}")
 

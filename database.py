@@ -109,6 +109,7 @@ class SecurityAlertModel(Base):
     destination_ip = Column(String(45), default="10.0.0.1")
     timestamp = Column(DateTime, default=utc_now, index=True)
     description = Column(Text)
+    analyst_note = Column(Text, default="")
 
     prediction = relationship("PredictionModel", back_populates="alerts")
 
@@ -177,6 +178,22 @@ class IPThreatLookupModel(Base):
     timestamp = Column(DateTime, default=utc_now, index=True)
 
 
+class AnalystFeedbackModel(Base):
+    """Stores analyst false-positive & label corrections for future model retraining."""
+    __tablename__ = "analyst_feedback"
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    alert_id = Column(Integer, nullable=True, index=True)
+    prediction_id = Column(Integer, nullable=True, index=True)
+    source_ip = Column(String(45), default="")
+    destination_ip = Column(String(45), default="")
+    predicted_label = Column(String(50), nullable=False)
+    corrected_label = Column(String(50), default="BENIGN")
+    analyst_note = Column(Text, default="")
+    features_json = Column(Text, default="{}")
+    created_at = Column(DateTime, default=utc_now, index=True)
+
+
 # ==============================================================================
 # DATABASE INITIALIZATION & COMPATIBILITY LAYER
 # ==============================================================================
@@ -230,7 +247,8 @@ def init_db(db_path: Optional[Path] = None) -> None:
             new_alert_columns = [
                 ("status", "TEXT DEFAULT 'NEW'"),
                 ("source_ip", "TEXT DEFAULT '192.168.1.100'"),
-                ("destination_ip", "TEXT DEFAULT '10.0.0.1'")
+                ("destination_ip", "TEXT DEFAULT '10.0.0.1'"),
+                ("analyst_note", "TEXT DEFAULT ''")
             ]
             for col_name, col_type in new_alert_columns:
                 if col_name not in alert_cols:
@@ -625,13 +643,35 @@ def get_prediction_history(
         session.close()
 
 
-def get_recent_alerts(limit: int = 20, since_id: Optional[int] = None, db_path: Optional[Path] = None) -> List[Dict[str, Any]]:
-    """Fetches real-time security alerts with optional since_id filtering."""
+def get_recent_alerts(
+    limit: int = 20,
+    since_id: Optional[int] = None,
+    db_path: Optional[Path] = None,
+    severity: Optional[str] = None,
+    attack_type: Optional[str] = None,
+    status: Optional[str] = None,
+    search: Optional[str] = None,
+) -> List[Dict[str, Any]]:
+    """Fetches real-time security alerts with optional filters."""
     session = SessionLocal()
     try:
         query = session.query(SecurityAlertModel)
         if isinstance(since_id, int) and since_id > 0:
             query = query.filter(SecurityAlertModel.id > since_id)
+        if severity and severity.upper() != "ALL":
+            query = query.filter(SecurityAlertModel.alert_level == severity.upper())
+        if attack_type and attack_type.upper() != "ALL":
+            query = query.filter(SecurityAlertModel.attack_type == attack_type)
+        if status and status.upper() != "ALL":
+            query = query.filter(SecurityAlertModel.status == status.upper())
+        if search and search.strip():
+            term = f"%{search.strip()}%"
+            query = query.filter(
+                (SecurityAlertModel.source_ip.ilike(term))
+                | (SecurityAlertModel.destination_ip.ilike(term))
+                | (SecurityAlertModel.attack_type.ilike(term))
+                | (SecurityAlertModel.description.ilike(term))
+            )
         rows = query.order_by(desc(SecurityAlertModel.id)).limit(limit).all()
         return [
             {
@@ -644,7 +684,8 @@ def get_recent_alerts(limit: int = 20, since_id: Optional[int] = None, db_path: 
                 "source_ip": r.source_ip,
                 "destination_ip": r.destination_ip,
                 "timestamp": r.timestamp.strftime("%Y-%m-%d %H:%M:%S") if r.timestamp else "",
-                "description": r.description
+                "description": r.description,
+                "analyst_note": r.analyst_note or "",
             }
             for r in rows
         ]
@@ -652,16 +693,63 @@ def get_recent_alerts(limit: int = 20, since_id: Optional[int] = None, db_path: 
         session.close()
 
 
-def update_alert_status(alert_id: int, new_status: str) -> bool:
-    """Updates status of a security incident alert."""
+def update_alert_status(alert_id: int, new_status: str, analyst_note: Optional[str] = None) -> bool:
+    """Updates status and optional analyst note of a security alert; logs FALSE_POSITIVE to feedback table."""
     session = SessionLocal()
     try:
         alert = session.query(SecurityAlertModel).filter_by(id=alert_id).first()
-        if alert:
-            alert.status = new_status
-            session.commit()
-            return True
-        return False
+        if not alert:
+            return False
+
+        norm_status = str(new_status).strip().upper().replace(" ", "_")
+        alert.status = norm_status
+        if analyst_note is not None:
+            alert.analyst_note = str(analyst_note)
+
+        if norm_status == "FALSE_POSITIVE":
+            features_json = "{}"
+            if alert.prediction_id:
+                pred = session.query(PredictionModel).filter_by(id=alert.prediction_id).first()
+                if pred and pred.metadata_json:
+                    features_json = pred.metadata_json
+            fb = AnalystFeedbackModel(
+                alert_id=alert.id,
+                prediction_id=alert.prediction_id,
+                source_ip=alert.source_ip or "",
+                destination_ip=alert.destination_ip or "",
+                predicted_label=alert.attack_type or "Unknown",
+                corrected_label="BENIGN",
+                analyst_note=alert.analyst_note or "",
+                features_json=features_json,
+            )
+            session.add(fb)
+
+        session.commit()
+        return True
+    finally:
+        session.close()
+
+
+def get_analyst_feedback_rows(limit: int = 500) -> List[Dict[str, Any]]:
+    """Returns stored false-positive feedback records for retraining export."""
+    session = SessionLocal()
+    try:
+        rows = session.query(AnalystFeedbackModel).order_by(desc(AnalystFeedbackModel.id)).limit(limit).all()
+        return [
+            {
+                "id": r.id,
+                "alert_id": r.alert_id,
+                "prediction_id": r.prediction_id,
+                "source_ip": r.source_ip,
+                "destination_ip": r.destination_ip,
+                "predicted_label": r.predicted_label,
+                "corrected_label": r.corrected_label,
+                "analyst_note": r.analyst_note or "",
+                "features_json": r.features_json or "{}",
+                "created_at": r.created_at.isoformat() if r.created_at else "",
+            }
+            for r in rows
+        ]
     finally:
         session.close()
 

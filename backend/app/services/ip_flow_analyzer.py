@@ -326,6 +326,8 @@ def analyze_ip_network_attacks(source_ip: str) -> Dict[str, Any]:
                 other_attacks_count += 1
 
         meta = db_flow_metadata[idx] if idx < len(db_flow_metadata) else {}
+        from backend.app.services.fused_risk import MITRE_ATTACK_MAPPING
+        mitre_info = MITRE_ATTACK_MAPPING.get(pred_class, MITRE_ATTACK_MAPPING["BENIGN"])
         flow_records.append({
             "flow_index": idx + 1,
             "record_id": meta.get("record_id", f"flow-{idx+1}"),
@@ -333,6 +335,8 @@ def analyze_ip_network_attacks(source_ip: str) -> Dict[str, Any]:
             "destination_port": meta.get("destination_port", int(df_aligned.iloc[idx].get("Destination Port", 80))),
             "flow_duration": round(float(df_aligned.iloc[idx].get("Flow Duration", 0.0)), 2),
             "predicted_class": pred_class,
+            "mitre_technique": mitre_info["technique_id"],
+            "mitre_name": mitre_info["technique_name"],
             "security_status": sec_status,
             "confidence": conf_pct,
             "severity": sev,
@@ -359,6 +363,22 @@ def analyze_ip_network_attacks(source_ip: str) -> Dict[str, Any]:
     else:
         overall_severity = "LOW"
 
+    # Port and timeline distributions for charts
+    port_counts: Dict[str, int] = {}
+    timeline_counts: Dict[str, Dict[str, int]] = {}
+    for fr in flow_records:
+        p_key = str(fr["destination_port"])
+        port_counts[p_key] = port_counts.get(p_key, 0) + 1
+        t_key = str(fr["timestamp"])[:16] or "Unknown"
+        if t_key not in timeline_counts:
+            timeline_counts[t_key] = {"benign": 0, "attack": 0}
+        if fr["predicted_class"] == "BENIGN":
+            timeline_counts[t_key]["benign"] += 1
+        else:
+            timeline_counts[t_key]["attack"] += 1
+
+    top_ports = sorted(port_counts.items(), key=lambda x: x[1], reverse=True)[:10]
+
     return {
         "has_data": True,
         "status": "COMPLETED",
@@ -376,6 +396,8 @@ def analyze_ip_network_attacks(source_ip: str) -> Dict[str, Any]:
         "average_confidence": avg_confidence,
         "attack_severity": overall_severity,
         "class_distribution": class_distribution,
+        "port_distribution": [{"port": p, "count": c} for p, c in top_ports],
+        "timeline_distribution": [{"time": t, **vals} for t, vals in sorted(timeline_counts.items())],
         "flow_records": flow_records,
         "distinction_note": (
             "Observed Network Traffic Behavior: Evaluated across 71 statistical flow features "

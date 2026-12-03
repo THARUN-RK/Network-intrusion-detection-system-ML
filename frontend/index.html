@@ -26,6 +26,17 @@
             --accent-purple: #8b5cf6;
         }
 
+        [data-theme="light"] {
+            --bg-base: #f1f5f9;
+            --bg-surface: #ffffff;
+            --bg-card: #ffffff;
+            --bg-card-hover: #f8fafc;
+            --border-color: #cbd5e1;
+            --text-primary: #0f172a;
+            --text-secondary: #334155;
+            --text-muted: #64748b;
+        }
+
         * {
             margin: 0;
             padding: 0;
@@ -1024,6 +1035,9 @@
             <button class="btn btn-outline" id="pause-btn" onclick="togglePause()">
                 ⏸ Pause
             </button>
+            <button class="btn btn-outline" id="theme-btn" onclick="toggleTheme()" title="Toggle Dark/Light Theme">
+                🌓 Theme
+            </button>
 
             <a href="/docs" class="btn btn-outline" target="_blank">Swagger Docs</a>
             <a href="/health" class="btn btn-outline" target="_blank">Health</a>
@@ -1231,12 +1245,36 @@
                     <span style="font-size:0.75rem; color:var(--text-muted);" id="alert-counter">Showing latest 20</span>
                 </div>
 
-                <div class="severity-legend">
-                    <span style="font-weight:700; color:var(--text-muted);">SEVERITY:</span>
-                    <span class="legend-item"><span class="badge badge-CRITICAL">CRITICAL</span> Immediate danger</span>
-                    <span class="legend-item"><span class="badge badge-HIGH">HIGH</span> Severe attack</span>
-                    <span class="legend-item"><span class="badge badge-MEDIUM">MEDIUM</span> Suspicious</span>
-                    <span class="legend-item"><span class="badge badge-LOW">LOW</span> Informational</span>
+                <div class="severity-legend" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                        <span style="font-weight:700; color:var(--text-muted);">FILTERS:</span>
+                        <select id="alert-filter-severity" onchange="loadAlerts()" style="background:var(--bg-surface); color:var(--text-primary); border:1px solid var(--border-color); border-radius:6px; padding:4px 8px; font-size:0.78rem;">
+                            <option value="ALL">Severity: All</option>
+                            <option value="CRITICAL">CRITICAL</option>
+                            <option value="HIGH">HIGH</option>
+                            <option value="MEDIUM">MEDIUM</option>
+                            <option value="LOW">LOW</option>
+                        </select>
+                        <select id="alert-filter-status" onchange="loadAlerts()" style="background:var(--bg-surface); color:var(--text-primary); border:1px solid var(--border-color); border-radius:6px; padding:4px 8px; font-size:0.78rem;">
+                            <option value="ALL">Status: All</option>
+                            <option value="NEW">NEW</option>
+                            <option value="INVESTIGATING">INVESTIGATING</option>
+                            <option value="FALSE_POSITIVE">FALSE_POSITIVE</option>
+                            <option value="RESOLVED">RESOLVED</option>
+                        </select>
+                        <select id="alert-filter-class" onchange="loadAlerts()" style="background:var(--bg-surface); color:var(--text-primary); border:1px solid var(--border-color); border-radius:6px; padding:4px 8px; font-size:0.78rem;">
+                            <option value="ALL">Class: All</option>
+                            <option value="DDoS">DDoS</option>
+                            <option value="DoS">DoS</option>
+                            <option value="PortScan">PortScan</option>
+                            <option value="Bot">Bot</option>
+                            <option value="Web Attack">Web Attack</option>
+                            <option value="SSH-Patator">SSH-Patator</option>
+                            <option value="FTP-Patator">FTP-Patator</option>
+                        </select>
+                        <input type="text" id="alert-filter-search" placeholder="Search IP / attack..." oninput="loadAlerts()" style="background:var(--bg-surface); color:var(--text-primary); border:1px solid var(--border-color); border-radius:6px; padding:4px 8px; font-size:0.78rem; width:150px;">
+                    </div>
+                    <a href="/api/feedback/export" download="analyst_false_positive_feedback.csv" class="btn btn-outline" style="padding:4px 10px; font-size:0.75rem;">📥 Export False Positives</a>
                 </div>
 
                 <div class="table-responsive">
@@ -1249,11 +1287,12 @@
                                 <th>Source IP</th>
                                 <th>Severity</th>
                                 <th>Confidence</th>
+                                <th>Status &amp; Triage</th>
                             </tr>
                         </thead>
                         <tbody id="alerts-tbody">
                             <tr>
-                                <td colspan="6" style="text-align:center; color: var(--text-muted); padding: 24px;">Listening for live network threats...</td>
+                                <td colspan="7" style="text-align:center; color: var(--text-muted); padding: 24px;">Listening for live network threats...</td>
                             </tr>
                         </tbody>
                     </table>
@@ -1474,6 +1513,28 @@
                     </div>
                 </div>
             </div>
+
+            <!-- Fused Risk Engine (Engine A + Engine B) + Firewall Rule Copy + PDF Incident Report -->
+            <div class="card" id="fused-verdict-card" style="display:none; border:1px solid rgba(56,189,248,0.3);">
+                <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                    <div class="card-title-group">
+                        <div class="card-title">🔗 Fused Risk Engine Verdict (Engine A + Engine B)</div>
+                        <div class="card-explanation" id="fused-reason-text">Combines observed SVM flow behavior with external threat intelligence.</div>
+                    </div>
+                    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                        <span id="fused-severity-badge" class="badge badge-MEDIUM">--</span>
+                        <span id="fused-score-val" class="mono" style="font-weight:800; font-size:1.1rem; color:#38bdf8;">-- / 100</span>
+                        <a id="fused-pdf-link" href="#" target="_blank" class="btn btn-primary" style="padding:5px 12px; font-size:0.78rem; text-decoration:none;">📄 Incident PDF Report</a>
+                    </div>
+                </div>
+                <div id="fused-breakdown-box" class="mono" style="font-size:0.78rem; color:#cbd5e1; margin-bottom:12px;"></div>
+                <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; padding-top:10px; border-top:1px solid rgba(148,163,184,0.16);">
+                    <span style="font-size:0.78rem; font-weight:700; color:var(--text-muted);">DISPLAY-ONLY FIREWALL RULES:</span>
+                    <button type="button" class="btn btn-outline" onclick="copyFirewallRule('iptables')" style="padding:4px 10px; font-size:0.75rem;">📋 Copy iptables rule</button>
+                    <button type="button" class="btn btn-outline" onclick="copyFirewallRule('ufw')" style="padding:4px 10px; font-size:0.75rem;">📋 Copy ufw rule</button>
+                    <code id="fused-fw-preview" style="font-size:0.74rem; color:#94a3b8;"></code>
+                </div>
+            </div>
         </section>
 
         <!-- =============================================================== -->
@@ -1667,7 +1728,35 @@
                         </div>
                     </div>
 
+                    <!-- Per-IP Timeline & Destination Port Charts -->
+                    <div class="charts-grid" style="margin-top:16px;">
+                        <div class="card" style="margin-bottom:0; background:rgba(15,23,42,0.35);">
+                            <div class="card-title" style="font-size:0.9rem; margin-bottom:8px;">📈 Per-IP Attacks Over Time</div>
+                            <div style="height:180px; position:relative;"><canvas id="analyzerTimelineChart"></canvas></div>
+                        </div>
+                        <div class="card" style="margin-bottom:0; background:rgba(15,23,42,0.35);">
+                            <div class="card-title" style="font-size:0.9rem; margin-bottom:8px;">🔌 Destination Port Distribution</div>
+                            <div style="height:180px; position:relative;"><canvas id="analyzerPortsChart"></canvas></div>
+                        </div>
+                    </div>
+
                 </div>
+            </div>
+
+            <!-- CSV Batch Upload Mode (Phase 3C) -->
+            <div class="card" id="csv-upload-card">
+                <div class="card-header">
+                    <div class="card-title-group">
+                        <div class="card-title">📤 Upload CICFlowMeter CSV for Batch SVM Analysis</div>
+                        <div class="card-explanation">Upload up to 5 MB / 500 flows (71 CIC-IDS2017 features). Returns class summary and downloadable results CSV.</div>
+                    </div>
+                </div>
+                <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                    <input type="file" id="csv-upload-input" accept=".csv" style="color:var(--text-primary); font-size:0.84rem;">
+                    <button type="button" class="btn btn-primary" onclick="uploadFlowCsv()">⚡ Analyze Uploaded CSV</button>
+                    <a id="csv-upload-download" href="#" download style="display:none; text-decoration:none;" class="btn btn-outline">⬇️ Download Results CSV</a>
+                </div>
+                <div id="csv-upload-status" class="mono" style="margin-top:10px; font-size:0.8rem; color:#94a3b8;"></div>
             </div>
         </section>
 
@@ -2966,14 +3055,21 @@
         async function loadAlerts() {
             if (isPaused) return;
             try {
-                const res = await fetch('/alerts?limit=20');
+                const sev = document.getElementById('alert-filter-severity')?.value || 'ALL';
+                const st = document.getElementById('alert-filter-status')?.value || 'ALL';
+                const cls = document.getElementById('alert-filter-class')?.value || 'ALL';
+                const q = document.getElementById('alert-filter-search')?.value || '';
+                const params = new URLSearchParams({ limit: '25', severity: sev, status: st, attack_type: cls });
+                if (q.trim()) params.set('search', q.trim());
+
+                const res = await fetch(`/alerts?${params.toString()}`);
                 if (!res.ok) return;
                 const data = await res.json();
                 const alerts = data.alerts || [];
                 const tbody = document.getElementById('alerts-tbody');
 
                 if (alerts.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:24px; color:var(--text-muted);">Waiting for traffic... No attacks detected yet.</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:24px; color:var(--text-muted);">No matching alerts found.</td></tr>';
                     return;
                 }
 
@@ -2987,6 +3083,20 @@
             }
         }
 
+        async function triageAlert(event, alertId, newStatus) {
+            event.stopPropagation();
+            let note = null;
+            if (newStatus === 'FALSE_POSITIVE' || newStatus === 'INVESTIGATING') {
+                note = window.prompt(`Optional analyst note for ${newStatus}:`, '') || '';
+            }
+            const params = new URLSearchParams({ status: newStatus });
+            if (note !== null) params.set('analyst_note', note);
+            const res = await fetch(`/soc/alerts/${alertId}/status?${params.toString()}`, { method: 'PATCH' });
+            if (res.ok) {
+                loadAlerts();
+            }
+        }
+
         function renderAlertRow(a, isNew = false) {
             const confNum = Number(a.confidence) || 0.0;
             const confDisplay = confNum.toFixed(1);
@@ -2995,11 +3105,12 @@
             const whatHappened = attackExplanations[att] || "Network intrusion attempt";
             const flashClass = isNew ? 'flash-new' : '';
             const safePayload = encodeURIComponent(JSON.stringify(a));
+            const st = a.status || 'NEW';
 
             return `
                 <tr class="clickable-row ${flashClass}" onclick="openAlertModal('${safePayload}')">
                     <td class="mono" style="color:var(--text-muted);">${relTime}</td>
-                    <td><strong>${whatHappened}</strong></td>
+                    <td><strong>${whatHappened}</strong>${a.analyst_note ? `<div style="font-size:0.72rem; color:#38bdf8;">Note: ${escapeHtml(a.analyst_note)}</div>` : ''}</td>
                     <td><span class="badge badge-LOW">${att}</span></td>
                     <td class="mono">${a.source_ip || '--'}</td>
                     <td><span class="badge badge-${a.alert_level || 'HIGH'}">${a.alert_level || 'HIGH'}</span></td>
@@ -3009,6 +3120,14 @@
                             <div class="conf-meter">
                                 <div class="conf-fill" style="width:${Math.min(100, confNum)}%;"></div>
                             </div>
+                        </div>
+                    </td>
+                    <td>
+                        <div style="display:flex; gap:4px; align-items:center; flex-wrap:wrap;">
+                            <span class="badge badge-${st === 'RESOLVED' ? 'SAFE' : (st === 'FALSE_POSITIVE' ? 'MEDIUM' : 'LOW')}">${st}</span>
+                            ${a.id ? `<button type="button" class="btn btn-outline" onclick="triageAlert(event, ${a.id}, 'INVESTIGATING')" style="padding:2px 6px; font-size:0.68rem;">Inv</button>
+                            <button type="button" class="btn btn-outline" onclick="triageAlert(event, ${a.id}, 'FALSE_POSITIVE')" style="padding:2px 6px; font-size:0.68rem;">FP</button>
+                            <button type="button" class="btn btn-outline" onclick="triageAlert(event, ${a.id}, 'RESOLVED')" style="padding:2px 6px; font-size:0.68rem;">Res</button>` : ''}
                         </div>
                     </td>
                 </tr>
@@ -3138,6 +3257,7 @@
 
                 const data = await res.json();
                 renderIPThreatReport(data);
+                loadFusedVerdict(ipInput);
                 loadThreatKpis();
             } catch (err) {
                 console.error("Threat check failed:", err);
@@ -3426,7 +3546,7 @@
                 const rowClass = isBenign ? '' : 'style="background: rgba(244, 63, 94, 0.04);"';
                 const clsBadge = isBenign 
                     ? '<span class="badge badge-SAFE">BENIGN</span>'
-                    : `<span class="badge badge-${f.severity || 'HIGH'}">${f.predicted_class}</span>`;
+                    : `<span class="badge badge-${f.severity || 'HIGH'}">${f.predicted_class}</span> <span class="badge badge-LOW" style="font-size:0.65rem;">${escapeHtml(f.mitre_technique || 'N/A')}</span>`;
                 const conf = Number(f.confidence) || 0.0;
                 const meterCol = isBenign ? '#10b981' : '#f43f5e';
 
@@ -3455,6 +3575,119 @@
                     </tr>
                 `;
             }).join('');
+            renderAnalyzerCharts(data);
+        }
+
+        let _analyzerTimelineChart = null;
+        let _analyzerPortsChart = null;
+
+        function renderAnalyzerCharts(data) {
+            if (typeof Chart === 'undefined') return;
+            const tlCanvas = document.getElementById('analyzerTimelineChart');
+            const ptCanvas = document.getElementById('analyzerPortsChart');
+            if (tlCanvas && Array.isArray(data.timeline_distribution)) {
+                if (_analyzerTimelineChart) _analyzerTimelineChart.destroy();
+                _analyzerTimelineChart = new Chart(tlCanvas.getContext('2d'), {
+                    type: 'bar',
+                    data: {
+                        labels: data.timeline_distribution.map(x => x.time),
+                        datasets: [
+                            { label: 'Attack', data: data.timeline_distribution.map(x => x.attack), backgroundColor: '#f43f5e' },
+                            { label: 'Benign', data: data.timeline_distribution.map(x => x.benign), backgroundColor: '#10b981' }
+                        ]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } } }
+                });
+            }
+            if (ptCanvas && Array.isArray(data.port_distribution)) {
+                if (_analyzerPortsChart) _analyzerPortsChart.destroy();
+                _analyzerPortsChart = new Chart(ptCanvas.getContext('2d'), {
+                    type: 'bar',
+                    data: {
+                        labels: data.port_distribution.map(x => `Port ${x.port}`),
+                        datasets: [{ label: 'Flows', data: data.port_distribution.map(x => x.count), backgroundColor: '#38bdf8' }]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
+                });
+            }
+        }
+
+        async function uploadFlowCsv() {
+            const input = document.getElementById('csv-upload-input');
+            const statusEl = document.getElementById('csv-upload-status');
+            const dlEl = document.getElementById('csv-upload-download');
+            if (!input || !input.files || !input.files[0]) {
+                if (statusEl) statusEl.innerText = 'Please choose a .csv file first.';
+                return;
+            }
+            const fd = new FormData();
+            fd.append('file', input.files[0]);
+            if (statusEl) statusEl.innerText = 'Uploading and classifying flows...';
+            if (dlEl) dlEl.style.display = 'none';
+            try {
+                const res = await fetch('/api/analyze/upload', { method: 'POST', body: fd });
+                const d = await res.json();
+                if (!res.ok) {
+                    if (statusEl) statusEl.innerText = `Error (${res.status}): ${d.detail || 'Upload failed'}`;
+                    return;
+                }
+                const sumText = Object.entries(d.class_summary || {}).map(([k, v]) => `${k}: ${v}`).join(', ');
+                if (statusEl) {
+                    statusEl.innerText = `Analyzed ${d.rows_analyzed}/${d.total_rows_uploaded} rows (${d.missing_columns_count} missing cols filled with 0). Summary: ${sumText}`;
+                }
+                if (dlEl && d.download_url) {
+                    dlEl.href = d.download_url;
+                    dlEl.style.display = 'inline-flex';
+                }
+            } catch (e) {
+                if (statusEl) statusEl.innerText = 'Network error uploading CSV.';
+            }
+        }
+
+        let _lastFusedFirewall = null;
+        async function loadFusedVerdict(ip) {
+            const card = document.getElementById('fused-verdict-card');
+            if (!card) return;
+            try {
+                const res = await fetch('/api/intel/fused', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ip_address: ip })
+                });
+                if (!res.ok) { card.style.display = 'none'; return; }
+                const d = await res.json();
+                card.style.display = 'block';
+                document.getElementById('fused-score-val').innerText = d.fused_score !== null ? `${d.fused_score} / 100` : 'N/A';
+                const sev = String(d.severity || 'UNKNOWN').toUpperCase();
+                const sevBadge = document.getElementById('fused-severity-badge');
+                sevBadge.innerText = `${d.severity} (${d.mitre_attack?.technique_id || 'N/A'})`;
+                sevBadge.className = `badge badge-${sev === 'CRITICAL' ? 'CRITICAL' : (sev === 'HIGH' ? 'HIGH' : (sev === 'MEDIUM' ? 'MEDIUM' : 'SAFE'))}`;
+                document.getElementById('fused-reason-text').innerText = `${d.reason} — ${d.recommended_action}`;
+                document.getElementById('fused-breakdown-box').innerHTML = (d.score_breakdown || []).map(c =>
+                    `<div>• ${escapeHtml(c.source)}: raw=${c.raw_score} × weight=${(c.effective_weight * 100).toFixed(0)}% → <strong>${c.weighted_contribution}</strong> (${escapeHtml(c.detail)})</div>`
+                ).join('') || 'No active component scores.';
+                document.getElementById('fused-pdf-link').href = `/api/reports/incident/${encodeURIComponent(d.ip_address || ip)}`;
+                _lastFusedFirewall = d.firewall_commands || null;
+                document.getElementById('fused-fw-preview').innerText = _lastFusedFirewall ? _lastFusedFirewall.iptables : '';
+            } catch (e) {
+                card.style.display = 'none';
+            }
+        }
+
+        function copyFirewallRule(kind) {
+            if (!_lastFusedFirewall || !_lastFusedFirewall[kind]) return;
+            navigator.clipboard?.writeText(_lastFusedFirewall[kind]);
+            document.getElementById('fused-fw-preview').innerText = `Copied: ${_lastFusedFirewall[kind]}`;
+        }
+
+        function toggleTheme() {
+            const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+            const next = cur === 'light' ? 'dark' : 'light';
+            document.documentElement.setAttribute('data-theme', next);
+            localStorage.setItem('nids_theme', next);
+        }
+        if (localStorage.getItem('nids_theme') === 'light') {
+            document.documentElement.setAttribute('data-theme', 'light');
         }
 
         async function toggleAnalyzerExplain(idx) {
